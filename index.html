@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мессенджер</title>
+<style>
+:root{--bg:#fff;--side:#fff;--chat:#e6ebee;--text:#111;--muted:#7a8791;--accent:#3390ec;--out:#eeffde;--in:#fff;--line:#e5e9ec;--hover:#f1f3f5;--act:#3390ec}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--side:#17212b;--chat:#0e1621;--text:#f1f3f5;--muted:#8896a3;--out:#2b5278;--in:#182533;--line:#0e1621;--hover:#202b36;--act:#2b5278}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:var(--text);background:var(--hover);border:0;outline:0;border-radius:12px;padding:11px 14px;width:100%}
+#root,#app{height:100%}
+#app{display:flex}
+.auth{height:100%;display:grid;place-items:center;background:var(--chat);padding:16px}
+.card{position:relative;background:var(--side);border-radius:18px;padding:26px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;max-height:94%;overflow:auto}
+.card h2{margin:0 0 4px}
+.tabs{display:flex;background:var(--hover);border-radius:12px;padding:3px}
+.tabs button{flex:1;padding:8px;border-radius:10px;color:var(--muted)}
+.tabs .act{background:var(--side);color:var(--text);font-weight:600}
+.btn{background:var(--accent);color:#fff;border-radius:12px;padding:12px;font-weight:600}
+.lnk{color:var(--accent);padding:6px}
+.err{color:#e53935;min-height:18px;font-size:13px}
+.mut{color:var(--muted)}
+.pad{padding:16px}
+.ctr{text-align:center;align-self:center;margin:2px 0}
+label{font-size:13px;color:var(--muted);margin-bottom:-4px}
+.x{position:absolute;right:12px;top:10px;width:32px;height:32px;border-radius:50%}
+.ov{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:20}
+#side{width:340px;max-width:100%;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.top{display:flex;gap:8px;align-items:center;padding:10px 12px}
+.top input{border-radius:20px}
+#list{flex:1;overflow-y:auto}
+.row{display:flex;gap:10px;padding:9px 12px;cursor:pointer;align-items:center;border-radius:10px;margin:0 6px}
+.row:hover{background:var(--hover)}
+.row.on{background:var(--act);color:#fff}
+.av{border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600}
+.mid{flex:1;min-width:0}
+.l1,.l2{display:flex;justify-content:space-between;gap:8px}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{color:var(--muted);font-size:12px;flex:none}
+.row.on .pv,.row.on .tm{color:#e3f0ff}
+.badge{background:var(--accent);color:#fff;border-radius:10px;min-width:20px;padding:0 6px;font-size:12px;text-align:center;line-height:20px}
+#main{flex:1;display:flex;flex-direction:column;background:var(--chat);min-width:0}
+#head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--side);border-bottom:1px solid var(--line)}
+#hinfo{cursor:pointer;display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+#hsub{font-size:13px;color:var(--muted)}
+#back{display:none;width:36px;height:36px;font-size:18px}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:4px}
+.m{max-width:min(75%,480px);padding:7px 11px 5px;border-radius:14px;background:var(--in);word-wrap:break-word;white-space:pre-wrap}
+.m.out{align-self:flex-end;background:var(--out);border-bottom-right-radius:4px}
+.m.in{align-self:flex-start;border-bottom-left-radius:4px}
+.m small{display:block;text-align:right;color:var(--muted);font-size:11px;margin-top:2px}
+#form{display:flex;gap:8px;padding:8px 12px;background:var(--side);align-items:flex-end}
+#inp{border-radius:20px;resize:none;max-height:120px}
+#send{width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;font-size:18px;flex:none}
+#empty{margin:auto;background:#0004;color:#fff;padding:4px 14px;border-radius:14px}
+@media (max-width:700px){#side{width:100%}#main{position:fixed;inset:0;transform:translateX(100%);transition:transform .2s;z-index:5}body.chat #main{transform:none}#back{display:block}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ВСТАВЬТЕ СВОИ ДАННЫЕ: Supabase → Project Settings → API
+const SUPABASE_URL = 'ВСТАВЬТЕ_URL_ПРОЕКТА';
+const SUPABASE_KEY = 'ВСТАВЬТЕ_ANON_KEY';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+function h(t, p = {}, ...c) {
+  const e = document.createElement(t);
+  for (const k in p) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), p[k]);
+    else if (k === 'class') e.className = p[k];
+    else e[k] = p[k];
+  }
+  c.flat().forEach(x => x != null && e.append(x.nodeType ? x : document.createTextNode(x)));
+  return e;
+}
+const COLORS = ['#3390ec', '#e5629a', '#4caf50', '#ff9800', '#8e5be8', '#00acc1', '#e53935'];
+const color = s => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const av = (p, size = 48) => h('div', { class: 'av', style: `width:${size}px;height:${size}px;font-size:${size / 2.4}px;background:${color(p.username)}` }, (p.display_name || p.username)[0].toUpperCase());
+const hm = d => new Date(d).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+const fmt = d => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? hm(d) : x.toLocaleDateString('ru', { day: 'numeric', month: 'short' }); };
+const UN = /^[a-z0-9_]{3,20}$/;
+const UN_ERR = 'Юзернейм: 3–20 символов, латиница, цифры и _';
+
+let me, myProfile, peer = null, found = null, msgs = [];
+const chats = new Map(), profiles = new Map();
+
+/* ---------- вход, регистрация, код ---------- */
+function authScreen(step = 'login', email = '') {
+  const root = $('#root'); root.replaceChildren();
+  const err = h('div', { class: 'err' });
+  const inp = (ph, type = 'text') => h('input', { placeholder: ph, type, autocomplete: 'off' });
+  const wrap = (...c) => root.append(h('div', { class: 'auth' }, h('div', { class: 'card' }, ...c)));
+  if (SUPABASE_URL.startsWith('ВСТАВЬТЕ')) return wrap(h('h2', {}, 'Нужна настройка'), h('p', {}, 'Откройте index.html и вставьте SUPABASE_URL и SUPABASE_KEY.'));
+
+  if (step === 'code') {
+    const code = inp('Код из письма'); code.inputMode = 'numeric'; code.maxLength = 8;
+    return wrap(h('h2', {}, 'Подтвердите почту'), h('p', { class: 'mut' }, 'Мы отправили код на ' + email), code, err,
+      h('button', { class: 'btn', onclick: async () => {
+        const { error } = await sb.auth.verifyOtp({ email, token: code.value.trim(), type: 'signup' });
+        if (error) err.textContent = 'Неверный или просроченный код';
+      } }, 'Подтвердить'),
+      h('button', { class: 'lnk', onclick: async () => {
+        const { error } = await sb.auth.resend({ type: 'signup', email });
+        err.textContent = error ? error.message : 'Новый код отправлен';
+      } }, 'Отправить код ещё раз'),
+      h('button', { class: 'lnk', onclick: () => authScreen('login') }, 'Назад'));
+  }
+
+  const reg = step === 'reg';
+  const em = inp('Почта', 'email'), un = inp('Юзернейм (латиницей)'), pw = inp('Пароль (от 6 символов)', 'password');
+  wrap(h('h2', {}, 'Мессенджер'),
+    h('div', { class: 'tabs' },
+      h('button', { class: reg ? '' : 'act', onclick: () => authScreen('login') }, 'Вход'),
+      h('button', { class: reg ? 'act' : '', onclick: () => authScreen('reg') }, 'Регистрация')),
+    em, reg ? un : '', pw, err,
+    h('button', { class: 'btn', onclick: async () => {
+      err.textContent = '';
+      const email = em.value.trim(), pass = pw.value;
+      if (!reg) {
+        const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+        if (error) {
+          if (/confirm/i.test(error.message)) { await sb.auth.resend({ type: 'signup', email }); return authScreen('code', email); }
+          err.textContent = 'Неверная почта или пароль';
+        }
+        return;
+      }
+      const u = un.value.trim().toLowerCase().replace(/^@/, '');
+      if (!UN.test(u)) return err.textContent = UN_ERR;
+      if (pass.length < 6) return err.textContent = 'Пароль должен быть не короче 6 символов';
+      const { data: free } = await sb.rpc('username_free', { u });
+      if (!free) return err.textContent = 'Этот юзернейм уже занят';
+      const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { username: u } } });
+      if (error) return err.textContent = error.message;
+      authScreen('code', email);
+    } }, reg ? 'Создать аккаунт' : 'Войти'));
+}
+
+/* ---------- данные ---------- */
+async function boot(user) {
+  me = user;
+  const { data } = await sb.from('profiles').select('*').eq('id', me.id).single();
+  if (!data) { await sb.auth.signOut(); return; }
+  myProfile = data; profiles.set(me.id, data);
+  await loadChats();
+  renderApp();
+  sb.channel('inbox-' + me.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'receiver=eq.' + me.id }, p => incoming(p.new))
+    .subscribe();
+}
+async function loadProfiles(ids) {
+  const need = [...new Set(ids)].filter(i => !profiles.has(i));
+  if (!need.length) return;
+  const { data } = await sb.from('profiles').select('*').in('id', need);
+  (data || []).forEach(p => profiles.set(p.id, p));
+}
+async function loadChats() {
+  const { data } = await sb.from('messages').select('*').or(`sender.eq.${me.id},receiver.eq.${me.id}`).order('created_at', { ascending: false }).limit(500);
+  const ids = [];
+  (data || []).forEach(m => {
+    const o = m.sender === me.id ? m.receiver : m.sender;
+    if (!chats.has(o)) chats.set(o, { last: m, unread: 0 });
+    ids.push(o);
+  });
+  await loadProfiles(ids);
+}
+async function incoming(m) {
+  await loadProfiles([m.sender]);
+  const open = peer && peer.id === m.sender;
+  const c = chats.get(m.sender) || { unread: 0 };
+  c.last = m; if (!open) c.unread++;
+  chats.set(m.sender, c);
+  if (open) { msgs.push(m); drawMsgs(); }
+  renderList();
+}
+
+/* ---------- интерфейс ---------- */
+function renderApp() {
+  $('#root').replaceChildren(h('div', { id: 'app' },
+    h('aside', { id: 'side' },
+      h('div', { class: 'top' },
+        h('button', { id: 'meb', title: 'Мой профиль', onclick: () => profileModal(myProfile) }, av(myProfile, 38)),
+        h('input', { placeholder: 'Найти человека по @юзернейму', oninput: onSearch, id: 'q', autocomplete: 'off' })),
+      h('div', { id: 'list' })),
+    h('section', { id: 'main' },
+      h('div', { id: 'head', hidden: true },
+        h('button', { id: 'back', onclick: () => { document.body.classList.remove('chat'); peer = null; renderList(); } }, '←'),
+        h('div', { id: 'hinfo', onclick: () => peer && profileModal(peer) }, h('div', { id: 'hav' }), h('div', {}, h('div', { class: 'nm', id: 'hnm' }), h('div', { id: 'hsub' })))),
+      h('div', { id: 'msgs' }, h('div', { id: 'empty' }, 'Выберите, кому написать')),
+      h('div', { id: 'form', hidden: true },
+        h('textarea', { id: 'inp', rows: 1, placeholder: 'Написать сообщение…', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }, oninput: e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } }),
+        h('button', { id: 'send', onclick: send }, '➤')))));
+  renderList();
+}
+let timer;
+function onSearch(e) {
+  clearTimeout(timer);
+  const v = e.target.value.trim().replace(/^@/, '').replace(/[%_]/g, '');
+  timer = setTimeout(async () => {
+    if (v.length < 2) { found = null; return renderList(); }
+    const { data } = await sb.from('profiles').select('*').ilike('username', '%' + v + '%').neq('id', me.id).limit(15);
+    found = data || []; found.forEach(p => profiles.set(p.id, p));
+    renderList();
+  }, 300);
+}
+function row(p, sub, time, unread) {
+  return h('div', { class: 'row' + (peer && peer.id === p.id ? ' on' : ''), onclick: () => openChat(p) },
+    av(p),
+    h('div', { class: 'mid' },
+      h('div', { class: 'l1' }, h('span', { class: 'nm' }, p.display_name || p.username), h('span', { class: 'tm' }, time || '')),
+      h('div', { class: 'l2' }, h('span', { class: 'pv' }, sub), unread ? h('span', { class: 'badge' }, unread) : '')));
+}
+function renderList() {
+  const l = $('#list'); if (!l) return; l.replaceChildren();
+  if (found) {
+    if (!found.length) l.append(h('p', { class: 'mut pad' }, 'Никого не найдено'));
+    return found.forEach(p => l.append(row(p, '@' + p.username)));
+  }
+  const arr = [...chats.entries()].filter(([id]) => profiles.has(id)).sort((a, b) => new Date(b[1].last.created_at) - new Date(a[1].last.created_at));
+  if (!arr.length) l.append(h('p', { class: 'mut pad' }, 'Чатов пока нет. Найдите человека по @юзернейму в поиске выше.'));
+  arr.forEach(([id, c]) => l.append(row(profiles.get(id), (c.last.sender === me.id ? 'Вы: ' : '') + c.last.body, fmt(c.last.created_at), c.unread)));
+}
+async function openChat(p) {
+  peer = p; found = null; $('#q').value = '';
+  const c = chats.get(p.id); if (c) c.unread = 0;
+  document.body.classList.add('chat');
+  $('#head').hidden = $('#form').hidden = false;
+  $('#hnm').textContent = p.display_name || p.username;
+  $('#hsub').textContent = '@' + p.username;
+  $('#hav').replaceChildren(av(p, 40));
+  const { data } = await sb.from('messages').select('*')
+    .or(`and(sender.eq.${me.id},receiver.eq.${p.id}),and(sender.eq.${p.id},receiver.eq.${me.id})`)
+    .order('created_at').limit(200);
+  if (!peer || peer.id !== p.id) return;
+  msgs = data || []; drawMsgs(); renderList(); $('#inp').focus();
+}
+function drawMsgs() {
+  const b = $('#msgs');
+  b.replaceChildren(...msgs.map(m => h('div', { class: 'm ' + (m.sender === me.id ? 'out' : 'in') }, m.body, h('small', {}, hm(m.created_at)))));
+  b.scrollTop = b.scrollHeight;
+}
+async function send() {
+  const t = $('#inp').value.trim(); if (!t || !peer) return;
+  $('#inp').value = ''; $('#inp').style.height = '';
+  const { data, error } = await sb.from('messages').insert({ sender: me.id, receiver: peer.id, body: t }).select().single();
+  if (error) return alert('Не отправлено: ' + error.message);
+  msgs.push(data); chats.set(peer.id, { last: data, unread: 0 });
+  drawMsgs(); renderList();
+}
+
+/* ---------- профили ---------- */
+function profileModal(p) {
+  const mine = p.id === me.id, err = h('div', { class: 'err' });
+  const close = () => ov.remove();
+  let body;
+  if (mine) {
+    const dn = h('input', { value: p.display_name || '', placeholder: 'Имя', maxLength: 40 });
+    const un = h('input', { value: p.username, placeholder: 'юзернейм', maxLength: 20 });
+    const bio = h('textarea', { value: p.bio || '', placeholder: 'Расскажите о себе', maxLength: 200, rows: 3 });
+    body = [h('div', { class: 'ctr' }, av(p, 88)), h('p', { class: 'mut ctr' }, me.email),
+      h('label', {}, 'Имя'), dn, h('label', {}, 'Юзернейм'), un, h('label', {}, 'О себе'), bio, err,
+      h('button', { class: 'btn', onclick: async () => {
+        const u = un.value.trim().toLowerCase().replace(/^@/, '');
+        if (!UN.test(u)) return err.textContent = UN_ERR;
+        const { data, error } = await sb.from('profiles').update({ display_name: dn.value.trim() || u, username: u, bio: bio.value.trim() }).eq('id', me.id).select().single();
+        if (error) return err.textContent = error.code === '23505' ? 'Этот юзернейм уже занят' : 'Ошибка: ' + error.message;
+        myProfile = data; profiles.set(me.id, data);
+        $('#meb').replaceChildren(av(data, 38)); close();
+      } }, 'Сохранить'),
+      h('button', { class: 'lnk', onclick: () => sb.auth.signOut() }, 'Выйти из аккаунта')];
+  } else {
+    body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.display_name || p.username),
+      h('p', { class: 'mut ctr' }, '@' + p.username), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
+      h('p', { class: 'mut ctr' }, 'В мессенджере с ' + new Date(p.created_at).toLocaleDateString('ru')),
+      h('button', { class: 'btn', onclick: () => { close(); openChat(p); } }, 'Написать')];
+  }
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
+  document.body.append(ov);
+}
+
+/* ---------- старт ---------- */
+let booted = null;
+sb.auth.onAuthStateChange((ev, s) => {
+  if (s && s.user) {
+    if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
+  } else {
+    booted = null; me = peer = null; found = null; chats.clear(); profiles.clear();
+    sb.removeAllChannels(); document.body.classList.remove('chat'); authScreen();
+  }
+});
+authScreen();
+</script>
+</body>
+</html>
