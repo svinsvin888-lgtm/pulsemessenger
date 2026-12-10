@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Мессенджер</title>
+<title>PULSE MESSENGER</title>
 <style>
 :root{--bg:#050505;--side:#0b0b0b;--line:#202020;--text:#f6f6f6;--muted:#939393;--blue:#606060;--navy:#2d2d2d;--in:#191919;--hover:#171717;color-scheme:dark}
 *{box-sizing:border-box}
@@ -151,6 +151,19 @@ html,body,#root,#app{height:100dvh}
 .ni.on{background:#000;color:#fff}
 .nb{position:absolute;top:1px;left:calc(50% + 11px);background:#fff;color:#000;border-radius:10px;min-width:18px;padding:0 5px;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
 body.srch #nav{display:none}
+.logo{text-align:center;font-size:21px!important;letter-spacing:.16em;font-weight:800}
+#main{touch-action:pan-y}
+@media (min-width:701px){#main{position:relative}}
+#head{position:absolute;top:0;left:0;right:0;z-index:4;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 14px;background:linear-gradient(#050505 60%,#05050500);border:0;backdrop-filter:none;pointer-events:none}
+#head>*{pointer-events:auto}
+#back,#hav{width:46px;height:46px;border-radius:50%;background:#1a1a1a;border:1px solid #2c2c2c;flex:none;padding:0;overflow:hidden}
+#hav{display:grid;place-items:center;cursor:pointer}
+#hav .av{width:100%!important;height:100%!important}
+@media (max-width:700px){#back{display:grid;place-items:center}}
+#hinfo{flex:1;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:0;text-align:center;background:#1a1a1a;border:1px solid #2c2c2c;border-radius:26px;padding:5px 14px;min-height:46px}
+#hnm{font-weight:700;font-size:16px;max-width:100%}
+#hsub{font-size:13px}
+#msgs{padding-top:calc(70px + env(safe-area-inset-top,0px))}
 </style>
 </head>
 <body>
@@ -261,7 +274,7 @@ function authScreen(step = 'login', email = '') {
 
   const reg = step === 'reg';
   const em = inp('Почта', 'email'), un = inp('Юзернейм (латиницей)'), pw = inp('Пароль (от 6 символов)', 'password');
-  wrap(h('h2', {}, 'Мессенджер'), ny() ? h('div', { class: 'ny' }, ny()) : '',
+  wrap(h('h2', { class: 'logo' }, 'PULSE MESSENGER'), ny() ? h('div', { class: 'ny' }, ny()) : '',
     h('div', { class: 'tabs' },
       h('button', { class: reg ? '' : 'act', onclick: () => authScreen('login') }, 'Вход'),
       h('button', { class: reg ? 'act' : '', onclick: () => authScreen('reg') }, 'Регистрация')),
@@ -393,8 +406,9 @@ function renderApp() {
       h('nav', { id: 'nav' })),
     h('section', { id: 'main' },
       h('div', { id: 'head', hidden: true },
-        h('button', { id: 'back', onclick: () => { document.body.classList.remove('chat'); peer = null; renderList(); } }, '←'),
-        h('div', { id: 'hinfo', onclick: () => peer && profileModal(peer) }, h('div', { id: 'hav' }), h('div', {}, h('div', { class: 'nm', id: 'hnm' }), h('div', { id: 'hsub' })))),
+        h('button', { id: 'back', innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', onclick: () => { document.body.classList.remove('chat'); peer = null; renderList(); } }),
+        h('div', { id: 'hinfo', onclick: () => peer && profileModal(peer) }, h('div', { class: 'nm', id: 'hnm' }), h('div', { id: 'hsub' })),
+        h('div', { id: 'hav', onclick: () => peer && profileModal(peer) })),
       h('div', { id: 'msgs' }, h('div', { id: 'empty' }, 'Выберите чат' + (ny() ? ' · ' + ny() : ''))),
       h('div', { id: 'bar', hidden: true }),
       h('div', { id: 'form', hidden: true },
@@ -601,12 +615,12 @@ function updHead() {
   if (peer.isChat) { el.textContent = (peer.kind === 'channel' ? 'Канал' : 'Группа') + (peer.username ? ' · @' + peer.username : ''); el.style.color = ''; return; }
   if (peer.id === me.id) { el.textContent = 'заметки для себя'; return; }
   const typ = Date.now() - (typing[peer.id] || 0) < 3000, on = online.has(peer.id);
-  el.textContent = typ ? 'печатает…' : on ? 'в сети' : '@' + peer.username;
+  el.textContent = typ ? 'печатает…' : on ? 'в сети' : 'был(а) недавно';
   el.style.color = typ || on ? '#ffffff' : '';
 }
 function updTitle() {
   let n = 0; chats.forEach(c => { n += c.unread; });
-  document.title = (n ? '(' + n + ') ' : '') + 'Мессенджер';
+  document.title = (n ? '(' + n + ') ' : '') + 'PULSE MESSENGER';
   renderTabs();
 }
 let actx;
@@ -830,6 +844,35 @@ function settingsView(l) {
       item('👥 Создать группу', () => createChatModal('group')),
       item('Выйти из аккаунта', () => sb.auth.signOut(), true)));
 }
+
+/* ---------- свайп вправо = свернуть чат ---------- */
+(function () {
+  let sx = null, sy = 0, st = 0, dx = 0, lock = null;
+  const mq = matchMedia('(max-width:700px)'), main = () => document.getElementById('main');
+  addEventListener('touchstart', e => {
+    const m = main(); lock = null; dx = 0; sx = null;
+    if (!m || !mq.matches || !document.body.classList.contains('chat') || document.querySelector('.ov') || e.touches.length !== 1 || !m.contains(e.target)) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (sx == null) return;
+    const t = e.touches[0], x = t.clientX - sx, y = t.clientY - sy;
+    if (lock == null) {
+      if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+      lock = x > 0 && Math.abs(x) > Math.abs(y) * 1.4;
+      if (lock) main().style.transition = 'none';
+    }
+    if (!lock) return;
+    dx = Math.max(0, x); main().style.transform = 'translateX(' + dx + 'px)';
+  }, { passive: true });
+  const end = () => {
+    if (sx == null || !lock) { sx = null; return; }
+    const m = main(), go = dx > innerWidth * 0.3 || (dx > 40 && dx / (Date.now() - st) > 0.5);
+    m.style.transition = ''; m.style.transform = ''; sx = null; lock = null;
+    if (go) { if (document.activeElement) document.activeElement.blur(); document.body.classList.remove('chat'); peer = null; renderList(); }
+  };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
+})();
 
 /* ---------- снег ---------- */
 (function () {
