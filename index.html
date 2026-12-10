@@ -156,7 +156,8 @@ function authScreen(step = 'login', email = '') {
 /* ---------- данные ---------- */
 async function boot(user) {
   me = user;
-  const { data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).single();
+  let { data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  if (!data) { await sb.rpc('ensure_profile'); ({ data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()); }
   if (!data) { fatal('не найден профиль аккаунта' + (perr ? ' (' + perr.message + ')' : '') + '. Выполните SQL из инструкции Claude.'); await sb.auth.signOut(); return; }
   myProfile = data; profiles.set(me.id, data);
   await loadChats();
