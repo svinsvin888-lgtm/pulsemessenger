@@ -115,6 +115,15 @@ button:active{transform:scale(.92)}
 input,textarea{transition:border-color .2s,box-shadow .25s,background .2s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-width:700px){#side{width:100%}#main{position:fixed;inset:0;transform:translateX(100%);transition:transform .38s cubic-bezier(.22,.8,.2,1);z-index:5}body.chat #main{transform:none}#back{display:block}}
+.av{background-size:cover;background-position:center}
+.avedit{cursor:pointer;position:relative;display:inline-block;align-self:center}
+.avedit::after{content:'📷';position:absolute;right:-4px;bottom:-4px;background:var(--blue);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px}
+.sn{font-size:12px;font-weight:700;color:#8fa8ff;margin-bottom:2px}
+.mem{display:flex;align-items:center;gap:10px;padding:5px 0}
+.mem button{color:#8fa8ff;font-size:13px;padding:4px 8px}
+.tag{font-size:11px;color:#c9d6ff;background:#ffffff1a;border-radius:8px;padding:1px 6px;margin-left:6px}
+#join{margin:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+#newb{width:38px;height:38px;border-radius:50%;font-size:20px;color:#8fa8ff;flex:none}
 </style>
 </head>
 <body>
@@ -150,7 +159,13 @@ function h(t, p = {}, ...c) {
 }
 const COLORS = ['linear-gradient(135deg,#2d5bff,#0d2a8f)', 'linear-gradient(135deg,#5b7cff,#1a2f8a)', 'linear-gradient(135deg,#3a4a7a,#10173a)', 'linear-gradient(135deg,#1f6fff,#0a2a7a)', 'linear-gradient(135deg,#6a7bd6,#232f73)', 'linear-gradient(135deg,#1b2a6b,#05060a)'];
 const color = s => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
-const av = (p, size = 48, saved = false) => h('div', { class: 'av' + (saved ? ' saved' : ''), style: `width:${size}px;height:${size}px;font-size:${size / 2.4}px;background:${color(p.username)}` }, saved ? '★' : (p.display_name || p.username)[0].toUpperCase());
+const av = (p, size = 48, saved = false) => {
+  const u = p.avatar_url && /^https:\/\//.test(p.avatar_url) && !saved ? p.avatar_url : null;
+  const nm = p.display_name || p.title || p.username || '?';
+  const e = h('div', { class: 'av' + (saved ? ' saved' : ''), style: `width:${size}px;height:${size}px;font-size:${size / 2.4}px;background:${color(p.username || nm)}` }, saved ? '★' : (u ? '' : nm[0].toUpperCase()));
+  if (u) e.style.background = `url("${encodeURI(u)}") center/cover`;
+  return e;
+};
 const hm = d => new Date(d).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 const fmt = d => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? hm(d) : x.toLocaleDateString('ru', { day: 'numeric', month: 'short' }); };
 const UN = /^[a-z0-9_]{3,20}$/;
@@ -175,7 +190,7 @@ function openImg(u) {
 
 let me, myProfile, peer = null, found = null, msgs = [], editing = null, replyTo = null, room = null, online = new Set(), lastTyping = 0, animId = null;
 const typing = {}, drafts = new Map();
-const chats = new Map(), profiles = new Map();
+const chats = new Map(), profiles = new Map(), roles = new Map();
 
 /* ---------- вход, регистрация, код ---------- */
 function authScreen(step = 'login', email = '') {
@@ -243,6 +258,9 @@ async function boot(user) {
     .on('postgres_changes', pg('UPDATE', 'receiver=eq.' + me.id), p => onUpdate(p.new))
     .on('postgres_changes', pg('UPDATE', 'sender=eq.' + me.id), p => onUpdate(p.new))
     .on('postgres_changes', pg('DELETE'), p => onDelete(p.old.id))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, p => incomingChat(p.new))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages' }, p => onUpdate(p.new))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => onDelete(p.old.id, true))
     .subscribe();
   room = sb.channel('room', { config: { presence: { key: me.id } } })
     .on('presence', { event: 'sync' }, () => { online = new Set(Object.keys(room.presenceState())); renderList(); updHead(); })
@@ -269,6 +287,43 @@ async function loadChats() {
     ids.push(o);
   });
   await loadProfiles(ids);
+  await loadChatRows();
+}
+function putChat(c) {
+  const o = { ...c, id: 'c' + c.id, cid: c.id, isChat: true, display_name: c.title };
+  profiles.set(o.id, o); return o;
+}
+async function loadChatRows() {
+  roles.clear();
+  const { data: mem } = await sb.from('chat_members').select('chat_id,role,last_read,chats(*)').eq('user_id', me.id);
+  const lr = new Map();
+  (mem || []).forEach(r => {
+    if (!r.chats) return;
+    roles.set(r.chat_id, r.role); lr.set(r.chat_id, r.last_read);
+    const o = putChat(r.chats);
+    chats.set(o.id, { last: { sender: null, body: 'Чат создан', created_at: r.chats.created_at }, unread: 0 });
+  });
+  if (!lr.size) return;
+  const { data } = await sb.from('chat_messages').select('*').in('chat_id', [...lr.keys()]).order('created_at', { ascending: false }).limit(500);
+  const seen = new Set(), sIds = [];
+  (data || []).forEach(m => {
+    const k = 'c' + m.chat_id, c = chats.get(k); if (!c) return;
+    if (!seen.has(k)) { seen.add(k); c.last = m; }
+    if (m.sender !== me.id && new Date(m.created_at) > new Date(lr.get(m.chat_id))) c.unread++;
+    sIds.push(m.sender);
+  });
+  await loadProfiles(sIds);
+}
+async function incomingChat(m) {
+  if (m.sender === me.id) return;
+  const k = 'c' + m.chat_id;
+  if (!profiles.has(k)) { await reloadChats(); return; }
+  await loadProfiles([m.sender]);
+  const open = peer && peer.id === k, c = chats.get(k) || { unread: 0 };
+  c.last = m; if (!open) c.unread++;
+  chats.set(k, c);
+  if (open) { msgs.push(m); animId = m.id; drawMsgs(); markRead(); } else beep();
+  renderList();
 }
 async function incoming(m) {
   if (m.sender === me.id) return;
@@ -287,7 +342,8 @@ function renderApp() {
     h('aside', { id: 'side' },
       h('div', { class: 'top' },
         h('button', { id: 'meb', title: 'Мой профиль', onclick: () => profileModal(myProfile) }, av(myProfile, 38)),
-        h('input', { placeholder: 'Найти человека по @юзернейму', oninput: onSearch, id: 'q', autocomplete: 'off' })),
+        h('input', { placeholder: 'Поиск: @юзернейм, название или ID', oninput: onSearch, id: 'q', autocomplete: 'off' }),
+        h('button', { id: 'newb', title: 'Создать канал или группу', onclick: newChatMenu }, '✎')),
       h('div', { id: 'list' })),
     h('section', { id: 'main' },
       h('div', { id: 'head', hidden: true },
@@ -300,7 +356,8 @@ function renderApp() {
         h('input', { id: 'file', type: 'file', accept: 'image/*', hidden: true, onchange: onFile }),
         h('textarea', { id: 'inp', rows: 1, placeholder: 'Написать сообщение…', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
         h('button', { id: 'emo', title: 'Смайлики', onclick: toggleEmoji }, '☺'),
-        h('button', { id: 'send', onclick: send }, '➤')))));
+        h('button', { id: 'send', onclick: send }, '➤')),
+      h('button', { id: 'join', class: 'btn', hidden: true, onclick: joinChat }, 'Подписаться'))));
   renderList();
 }
 let timer;
@@ -309,8 +366,12 @@ function onSearch(e) {
   const v = e.target.value.trim().replace(/^@/, '').replace(/[%_]/g, '');
   timer = setTimeout(async () => {
     if (v.length < 2) { found = null; return renderList(); }
-    const { data } = await sb.from('profiles').select('*').ilike('username', '%' + v + '%').neq('id', me.id).limit(15);
-    found = data || []; found.forEach(p => profiles.set(p.id, p));
+    const w = v.replace(/[,()*]/g, ''), num = /^\d{4,}$/.test(w);
+    const [u, c] = await Promise.all([
+      num ? sb.from('profiles').select('*').eq('num_id', w).neq('id', me.id) : sb.from('profiles').select('*').ilike('username', '%' + w + '%').neq('id', me.id).limit(15),
+      sb.from('chats').select('*').or('username.ilike.%' + w + '%,title.ilike.%' + w + '%').limit(10)]);
+    found = [...(u.data || []), ...(c.data || []).map(putChat)];
+    found.forEach(p => profiles.set(p.id, p));
     renderList();
   }, 300);
 }
@@ -318,7 +379,7 @@ function row(p, sub, time, unread) {
   return h('div', { class: 'row' + (peer && peer.id === p.id ? ' on' : ''), onclick: () => openChat(p) },
     h('div', { class: 'avw' }, av(p, 48, p.id === me.id), online.has(p.id) && p.id !== me.id ? h('i', { class: 'dot' }) : ''),
     h('div', { class: 'mid' },
-      h('div', { class: 'l1' }, h('span', { class: 'nm' }, title(p)), h('span', { class: 'tm' }, time || '')),
+      h('div', { class: 'l1' }, h('span', { class: 'nm' }, (p.isChat ? (p.kind === 'channel' ? '📢 ' : '👥 ') : '') + title(p)), h('span', { class: 'tm' }, time || '')),
       h('div', { class: 'l2' }, h('span', { class: 'pv' }, sub), unread ? h('span', { class: 'badge' }, unread) : '')));
 }
 function renderList() {
@@ -326,7 +387,7 @@ function renderList() {
   const l = $('#list'); if (!l) return; l.replaceChildren();
   if (found) {
     if (!found.length) l.append(h('p', { class: 'mut pad' }, 'Никого не найдено'));
-    return found.forEach(p => l.append(row(p, '@' + p.username)));
+    return found.forEach(p => l.append(row(p, p.isChat ? (p.kind === 'channel' ? 'Канал' : 'Группа') + (p.username ? ' · @' + p.username : '') : '@' + p.username + ' · ID ' + p.num_id)));
   }
   const sv = chats.get(me.id);
   l.append(row(myProfile, sv ? (sv.last.body || 'Фото') : 'Сохраняйте сюда сообщения и фото', sv ? fmt(sv.last.created_at) : '', 0));
@@ -343,12 +404,22 @@ async function openChat(p) {
   updHead(); clearBar();
   const di = $('#inp'); di.value = drafts.get(p.id) || ''; di.style.height = 'auto'; di.style.height = di.scrollHeight + 'px';
   $('#hav').replaceChildren(av(p, 40, p.id === me.id));
-  const { data } = await sb.from('messages').select('*')
+  applyRole();
+  const { data } = await (p.isChat ? sb.from('chat_messages').select('*').eq('chat_id', p.cid).order('created_at').limit(200)
+    : sb.from('messages').select('*')
     .or(`and(sender.eq.${me.id},receiver.eq.${p.id}),and(sender.eq.${p.id},receiver.eq.${me.id})`)
-    .order('created_at').limit(200);
+    .order('created_at').limit(200));
+  if (p.isChat) await loadProfiles((data || []).map(m => m.sender));
   if (!peer || peer.id !== p.id) return;
   msgs = data || []; drawMsgs(); renderList(); markRead(); $('#inp').focus();
   const mb = $('#msgs'); mb.classList.remove('enter'); void mb.offsetWidth; mb.classList.add('enter');
+}
+function applyRole() {
+  const f = $('#form'), j = $('#join'); if (!peer) return;
+  if (!peer.isChat) { f.hidden = false; j.hidden = true; return; }
+  const r = roles.get(peer.cid), post = r === 'owner' || r === 'admin' || (r && peer.kind === 'group');
+  f.hidden = !post; j.hidden = !!r;
+  j.textContent = peer.kind === 'channel' ? 'Подписаться' : 'Вступить';
 }
 function linkify(t) {
   return t.split(/(https?:\/\/[^\s<]+)/g).map((s, i) => i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer', onclick: e => e.stopPropagation() }, s) : s);
@@ -356,14 +427,15 @@ function linkify(t) {
 function drawMsgs(keep) {
   const b = $('#msgs'), st = b.scrollTop, out = []; let last = '';
   msgs.forEach((m, i) => {
-    const dl = dayLabel(m.created_at), mine = m.sender === me.id;
+    const dl = dayLabel(m.created_at), own = m.sender === me.id, mine = own && !(peer.isChat && peer.kind === 'channel');
     if (dl !== last) { out.push(h('div', { class: 'day' }, h('span', {}, dl))); last = dl; }
     const prev = msgs[i - 1], cont = prev && prev.sender === m.sender && dayLabel(prev.created_at) === dl;
+    const sn = peer.isChat && peer.kind === 'group' && !own && !cont ? h('div', { class: 'sn' }, (profiles.get(m.sender) || {}).display_name || (profiles.get(m.sender) || {}).username || '?') : '';
     const rp = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null;
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
-    const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (mine ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
-    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => msgMenu(m) }, quote, img, m.body ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
+    const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (mine && !peer.isChat ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
+    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => msgMenu(m) }, sn, quote, img, m.body ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
   });
   b.replaceChildren(...out);
   if (keep) b.scrollTop = st;
@@ -374,13 +446,13 @@ function drawMsgs(keep) {
   if (!keep) setTimeout(() => { b.dataset.stick = ''; }, 2500);
 }
 function msgMenu(m) {
-  const mine = m.sender === me.id, close = () => ov.remove();
+  const mine = m.sender === me.id, adm = peer.isChat && ['owner', 'admin'].includes(roles.get(peer.cid)), close = () => ov.remove();
   const item = (t, f, danger) => h('button', { class: 'mi' + (danger ? ' danger' : ''), onclick: () => { close(); f(); } }, t);
   const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu' },
-    item('Ответить', () => setBar('reply', m)),
+    $('#form').hidden ? '' : item('Ответить', () => setBar('reply', m)),
     m.body ? item('Копировать', () => navigator.clipboard && navigator.clipboard.writeText(m.body)) : '',
     mine && m.body ? item('Изменить', () => setBar('edit', m)) : '',
-    mine ? item('Удалить', () => { if (confirm('Удалить сообщение у всех?')) delMsg(m); }, true) : ''));
+    (mine || adm) ? item('Удалить', () => { if (confirm('Удалить сообщение у всех?')) delMsg(m); }, true) : ''));
   document.body.append(ov);
 }
 function setBar(kind, m) {
@@ -398,8 +470,9 @@ function clearBar() {
 }
 const resetInput = () => { const i = $('#inp'); i.value = ''; i.style.height = ''; if (peer) drafts.delete(peer.id); };
 async function sendMsg(body, image_url = null) {
-  const row = { sender: me.id, receiver: peer.id, body, image_url, reply_to: replyTo ? replyTo.id : null };
-  const { data, error } = await sb.from('messages').insert(row).select().single();
+  const rt = replyTo ? replyTo.id : null;
+  const row = peer.isChat ? { chat_id: peer.cid, sender: me.id, body, image_url, reply_to: rt } : { sender: me.id, receiver: peer.id, body, image_url, reply_to: rt };
+  const { data, error } = await sb.from(peer.isChat ? 'chat_messages' : 'messages').insert(row).select().single();
   if (error) return alert('Не отправлено: ' + error.message);
   replyTo = null; $('#bar').hidden = true;
   msgs.push(data); chats.set(peer.id, { last: data, unread: 0 });
@@ -410,7 +483,7 @@ async function send() {
   if (editing) {
     const m = editing;
     if (t !== m.body) {
-      const { data, error } = await sb.from('messages').update({ body: t, edited_at: new Date().toISOString() }).eq('id', m.id).select().single();
+      const { data, error } = await sb.from(peer.isChat ? 'chat_messages' : 'messages').update({ body: t, edited_at: new Date().toISOString() }).eq('id', m.id).select().single();
       if (error) return alert('Не изменено: ' + error.message);
       onUpdate(data);
     }
@@ -439,36 +512,38 @@ function onInput(e) {
   const t = e.target; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
   if (!peer) return;
   drafts.set(peer.id, t.value);
-  if (peer.id !== me.id && room && t.value && Date.now() - lastTyping > 2500) {
+  if (peer.id !== me.id && !peer.isChat && room && t.value && Date.now() - lastTyping > 2500) {
     lastTyping = Date.now();
     room.send({ type: 'broadcast', event: 'typing', payload: { from: me.id, to: peer.id } });
   }
 }
 async function delMsg(m) {
-  const { error } = await sb.from('messages').delete().eq('id', m.id);
+  const { error } = await sb.from(peer.isChat ? 'chat_messages' : 'messages').delete().eq('id', m.id);
   if (error) return alert('Не удалено: ' + error.message);
-  onDelete(m.id);
+  onDelete(m.id, peer.isChat);
 }
 function onUpdate(m) {
-  const i = msgs.findIndex(x => x.id === m.id);
+  const isC = 'chat_id' in m, same = x => x.id === m.id && ('chat_id' in x) === isC;
+  const i = msgs.findIndex(same);
   if (i >= 0) { msgs[i] = m; drawMsgs(true); }
-  chats.forEach(c => { if (c.last.id === m.id) c.last = m; });
+  chats.forEach(c => { if (same(c.last)) c.last = m; });
   renderList();
 }
 async function reloadChats() { chats.clear(); await loadChats(); renderList(); }
-function onDelete(id) {
-  const i = msgs.findIndex(x => x.id === id);
+function onDelete(id, isC) {
+  const i = msgs.findIndex(x => x.id === id && ('chat_id' in x) === !!isC);
   if (i >= 0) { msgs.splice(i, 1); drawMsgs(true); }
   reloadChats();
 }
 function markRead() {
   if (!peer || peer.id === me.id) return;
   const c = chats.get(peer.id); if (c) c.unread = 0;
-  sb.rpc('mark_read', { p: peer.id }).then(() => {});
+  if (peer.isChat) { if (roles.has(peer.cid)) sb.rpc('mark_chat_read', { c: peer.cid }).then(() => {}); } else sb.rpc('mark_read', { p: peer.id }).then(() => {});
   updTitle();
 }
 function updHead() {
   const el = $('#hsub'); if (!peer || !el) return;
+  if (peer.isChat) { el.textContent = (peer.kind === 'channel' ? 'Канал' : 'Группа') + (peer.username ? ' · @' + peer.username : ''); el.style.color = ''; return; }
   if (peer.id === me.id) { el.textContent = 'заметки для себя'; return; }
   const typ = Date.now() - (typing[peer.id] || 0) < 3000, on = online.has(peer.id);
   el.textContent = typ ? 'печатает…' : on ? 'в сети' : '@' + peer.username;
@@ -496,6 +571,7 @@ function toggleEmoji() {
 
 /* ---------- профили ---------- */
 function profileModal(p) {
+  if (p.isChat) return chatModal(p);
   const mine = p.id === me.id, err = h('div', { class: 'err' });
   const close = () => ov.remove();
   let body;
@@ -503,7 +579,11 @@ function profileModal(p) {
     const dn = h('input', { value: p.display_name || '', placeholder: 'Имя', maxLength: 40 });
     const un = h('input', { value: p.username, placeholder: 'юзернейм', maxLength: 20 });
     const bio = h('textarea', { value: p.bio || '', placeholder: 'Расскажите о себе', maxLength: 200, rows: 3 });
-    body = [h('div', { class: 'ctr' }, av(p, 88)), h('p', { class: 'mut ctr' }, me.email),
+    body = [avPicker(88, p, async url => {
+        const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
+        if (error) throw error;
+        myProfile = data; profiles.set(me.id, data); $('#meb').replaceChildren(av(data, 38)); renderList();
+      }), h('p', { class: 'mut ctr' }, me.email + ' · ID ' + p.num_id),
       h('label', {}, 'Имя'), dn, h('label', {}, 'Юзернейм'), un, h('label', {}, 'О себе'), bio, err,
       h('button', { class: 'btn', onclick: async () => {
         const u = un.value.trim().toLowerCase().replace(/^@/, '');
@@ -516,9 +596,142 @@ function profileModal(p) {
       h('button', { class: 'lnk', onclick: () => sb.auth.signOut() }, 'Выйти из аккаунта')];
   } else {
     body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.display_name || p.username),
-      h('p', { class: 'mut ctr' }, '@' + p.username), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
+      h('p', { class: 'mut ctr' }, '@' + p.username + ' · ID ' + p.num_id), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
       h('p', { class: 'mut ctr' }, 'В мессенджере с ' + new Date(p.created_at).toLocaleDateString('ru')),
       h('button', { class: 'btn', onclick: () => { close(); openChat(p); } }, 'Написать')];
+  }
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
+  document.body.append(ov);
+}
+
+/* ---------- аватарки, каналы и группы ---------- */
+async function cropSquare(file, n) {
+  const bmp = await createImageBitmap(file), k = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  c.getContext('2d').drawImage(bmp, (bmp.width - k) / 2, (bmp.height - k) / 2, k, k, 0, 0, n, n);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+function avPicker(size, p, save) {
+  const box = h('div', { class: 'avedit', title: 'Сменить аватарку', onclick: e => e.target !== f && f.click() }, av(p, size));
+  const f = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const file = f.files[0]; f.value = ''; if (!file) return;
+    try {
+      const path = me.id + '/' + crypto.randomUUID() + '.jpg';
+      const { error } = await sb.storage.from('avatars').upload(path, await cropSquare(file, 512), { contentType: 'image/jpeg' });
+      if (error) throw error;
+      const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      await save(url);
+      box.firstChild.replaceWith(av({ ...p, avatar_url: url }, size));
+    } catch (e) { alert('Не удалось сменить аватарку: ' + e.message); }
+  } });
+  box.append(f); return box;
+}
+function newChatMenu() {
+  const close = () => ov.remove();
+  const item = (t, k) => h('button', { class: 'mi', onclick: () => { close(); createChatModal(k); } }, t);
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu' }, item('📢 Новый канал', 'channel'), item('👥 Новая группа', 'group')));
+  document.body.append(ov);
+}
+function createChatModal(kind) {
+  const err = h('div', { class: 'err' }), close = () => ov.remove();
+  const t = h('input', { placeholder: 'Название', maxLength: 60 }), u = h('input', { placeholder: 'юзернейм (необязательно)', maxLength: 20 });
+  const d = h('textarea', { placeholder: 'Описание', maxLength: 300, rows: 3 });
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' },
+    h('button', { class: 'x', onclick: close }, '✕'), h('h2', {}, kind === 'channel' ? 'Новый канал' : 'Новая группа'), t, u, d,
+    h('p', { class: 'mut' }, 'С юзернеймом чат найдут в поиске и смогут вступить сами. Без него участников добавляете вы.'), err,
+    h('button', { class: 'btn', onclick: async () => {
+      const un = u.value.trim().toLowerCase().replace(/^@/, '');
+      if (!t.value.trim()) return err.textContent = 'Введите название';
+      if (un && !UN.test(un)) return err.textContent = UN_ERR;
+      const { data, error } = await sb.rpc('create_chat', { k: kind, t: t.value.trim(), u: un || null, d: d.value.trim() || null });
+      if (error) return err.textContent = error.code === '23505' ? 'Этот юзернейм уже занят' : 'Ошибка: ' + error.message;
+      roles.set(data.id, 'owner'); const o = putChat(data);
+      chats.set(o.id, { last: { sender: null, body: 'Чат создан', created_at: data.created_at }, unread: 0 });
+      close(); renderList(); openChat(o);
+    } }, 'Создать')));
+  document.body.append(ov);
+}
+async function joinChat() {
+  const { error } = await sb.from('chat_members').insert({ chat_id: peer.cid, user_id: me.id, role: 'member' });
+  if (error) return alert('Не удалось: ' + error.message);
+  roles.set(peer.cid, 'member');
+  chats.set(peer.id, { last: { sender: null, body: 'Вы вступили', created_at: new Date().toISOString() }, unread: 0 });
+  openChat(peer);
+}
+function refreshChat(c) {
+  const o = putChat(c);
+  if (peer && peer.id === o.id) { peer = o; $('#hnm').textContent = o.title; $('#hav').replaceChildren(av(o, 40)); updHead(); }
+  renderList(); return o;
+}
+async function chatModal(p) {
+  const r = roles.get(p.cid), adm = r === 'owner' || r === 'admin', own = r === 'owner';
+  const err = h('div', { class: 'err' }), close = () => ov.remove(), nm = u => u.display_name || u.username;
+  const { data: mem } = await sb.from('chat_members').select('user_id,role').eq('chat_id', p.cid);
+  const list = mem || []; await loadProfiles(list.map(x => x.user_id));
+  const cnt = h('p', { class: 'mut ctr' }), box = h('div', {});
+  const drawMem = () => {
+    cnt.textContent = (p.kind === 'channel' ? 'Подписчиков: ' : 'Участников: ') + list.length;
+    if (p.kind === 'channel' && !adm) return box.replaceChildren();
+    box.replaceChildren(...list.map(x => {
+      const u = profiles.get(x.user_id); if (!u) return '';
+      return h('div', { class: 'mem' }, av(u, 32),
+        h('span', { class: 'nm', style: 'flex:1' }, nm(u), x.role !== 'member' ? h('span', { class: 'tag' }, x.role === 'owner' ? 'владелец' : 'админ') : ''),
+        own && x.role !== 'owner' ? h('button', { onclick: async () => {
+          const mk = x.role === 'member', { error } = await sb.rpc('set_admin', { c: p.cid, uid: x.user_id, makeit: mk });
+          if (error) return err.textContent = error.message; x.role = mk ? 'admin' : 'member'; drawMem();
+        } }, x.role === 'member' ? 'В админы' : 'Снять') : '',
+        adm && x.role !== 'owner' && !(r === 'admin' && x.role === 'admin') ? h('button', { onclick: async () => {
+          const { error } = await sb.from('chat_members').delete().eq('chat_id', p.cid).eq('user_id', x.user_id);
+          if (error) return err.textContent = error.message; list.splice(list.indexOf(x), 1); drawMem();
+        } }, '✕') : '');
+    }));
+  };
+  drawMem();
+  const kn = p.kind === 'channel' ? 'канал' : 'группа';
+  let body;
+  if (adm) {
+    const t = h('input', { value: p.title, maxLength: 60 }), u = h('input', { value: p.username || '', placeholder: 'юзернейм (необязательно)', maxLength: 20 });
+    const d = h('textarea', { value: p.description || '', placeholder: 'Описание', maxLength: 300, rows: 3 });
+    const au = h('input', { placeholder: '@юзернейм — добавить участника' });
+    body = [avPicker(88, p, async url => {
+        const { data, error } = await sb.from('chats').update({ avatar_url: url }).eq('id', p.cid).select().single();
+        if (error) throw error; refreshChat(data);
+      }), cnt, h('label', {}, 'Название'), t, h('label', {}, 'Юзернейм'), u, h('label', {}, 'Описание'), d, err,
+      h('button', { class: 'btn', onclick: async () => {
+        const un = u.value.trim().toLowerCase().replace(/^@/, '');
+        if (un && !UN.test(un)) return err.textContent = UN_ERR;
+        const { data, error } = await sb.from('chats').update({ title: t.value.trim() || p.title, username: un || null, description: d.value.trim() || null }).eq('id', p.cid).select().single();
+        if (error) return err.textContent = error.code === '23505' ? 'Этот юзернейм уже занят' : 'Ошибка: ' + error.message;
+        refreshChat(data); close();
+      } }, 'Сохранить'),
+      h('label', {}, 'Участники'), au,
+      h('button', { class: 'lnk', onclick: async () => {
+        const { error } = await sb.rpc('add_member', { c: p.cid, uname: au.value.trim().replace(/^@/, '') });
+        if (error) return err.textContent = /no_user/.test(error.message) ? 'Пользователь не найден' : error.message;
+        au.value = ''; err.textContent = 'Добавлен';
+        const { data } = await sb.from('chat_members').select('user_id,role').eq('chat_id', p.cid);
+        list.length = 0; list.push(...(data || [])); await loadProfiles(list.map(x => x.user_id)); drawMem();
+      } }, 'Добавить'), box];
+    if (own) body.push(h('button', { class: 'lnk', style: 'color:#ff6b7a', onclick: async () => {
+      if (!confirm('Удалить ' + kn + ' навсегда вместе со всеми сообщениями?')) return;
+      const { error } = await sb.from('chats').delete().eq('id', p.cid);
+      if (error) return err.textContent = error.message;
+      profiles.delete(p.id); chats.delete(p.id); roles.delete(p.cid); peer = null; close();
+      document.body.classList.remove('chat'); $('#head').hidden = $('#form').hidden = $('#join').hidden = true;
+      $('#msgs').replaceChildren(h('div', { id: 'empty' }, 'Выберите чат')); renderList();
+    } }, 'Удалить ' + kn));
+    else body.push(h('button', { class: 'lnk', onclick: () => leave() }, 'Покинуть ' + kn));
+  } else {
+    body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.title),
+      h('p', { class: 'mut ctr' }, (p.kind === 'channel' ? 'Канал' : 'Группа') + (p.username ? ' · @' + p.username : '')),
+      h('p', { class: 'ctr' }, p.description || 'Нет описания'), cnt, box,
+      r ? h('button', { class: 'lnk', onclick: () => leave() }, 'Покинуть ' + kn)
+        : h('button', { class: 'btn', onclick: () => { close(); joinChat(); } }, p.kind === 'channel' ? 'Подписаться' : 'Вступить')];
+  }
+  async function leave() {
+    const { error } = await sb.from('chat_members').delete().eq('chat_id', p.cid).eq('user_id', me.id);
+    if (error) return alert('Не удалось: ' + error.message);
+    roles.delete(p.cid); chats.delete(p.id); close(); openChat(p);
   }
   const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
   document.body.append(ov);
