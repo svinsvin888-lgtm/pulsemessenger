@@ -69,7 +69,15 @@ label{font-size:13px;color:var(--muted);margin-bottom:-4px}
 const SUPABASE_URL = 'ВСТАВЬТЕ_URL_ПРОЕКТА';
 const SUPABASE_KEY = 'ВСТАВЬТЕ_ANON_KEY';
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+function fatal(m) {
+  let d = document.getElementById('fatal');
+  if (!d) { d = document.createElement('pre'); d.id = 'fatal'; d.style.cssText = 'color:#fff;background:#b00020;margin:0;padding:16px;white-space:pre-wrap;position:fixed;inset:0;z-index:99;overflow:auto'; document.body.append(d); }
+  d.textContent = 'Ошибка: ' + m + '\n\nСделайте скриншот этого экрана и отправьте Claude.';
+}
+window.addEventListener('error', e => fatal(e.message));
+let sb;
+if (SUPABASE_URL.startsWith('ВСТАВЬТЕ') || SUPABASE_KEY.startsWith('ВСТАВЬТЕ')) fatal('в начале index.html не вставлены SUPABASE_URL и SUPABASE_KEY');
+else try { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { fatal(e.message); }
 const $ = s => document.querySelector(s);
 function h(t, p = {}, ...c) {
   const e = document.createElement(t);
