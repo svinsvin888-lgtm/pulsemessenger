@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea{font:inherit;color:var(--text);background:var(--hover);border:1px solid var(--line);outline:0;border-radius:14px;padding:11px 14px;width:100%;transition:border-color .15s,box-shadow .15s}
 input:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2d5bff33}
 ::placeholder{color:#5f6c92}
-#snow{position:fixed;inset:0;pointer-events:none;z-index:10}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
 #root,#app{height:100%}
 #app{display:flex}
 .auth{height:100%;display:grid;place-items:center;padding:16px;background:radial-gradient(800px 460px at 10% -5%,#0d2a8f88,transparent 62%),radial-gradient(640px 460px at 105% 105%,#2d5bff40,transparent 60%),var(--bg)}
@@ -87,7 +87,34 @@ label{font-size:13px;color:var(--muted);margin-bottom:-5px}
 .m{cursor:pointer}
 .m a{color:#fff;text-decoration:underline;word-break:break-all}
 #empty{margin:auto;background:#ffffff12;color:#c3cdf0;padding:5px 16px;border-radius:14px}
-@media (max-width:700px){#side{width:100%}#main{position:fixed;inset:0;transform:translateX(100%);transition:transform .2s;z-index:5}body.chat #main{transform:none}#back{display:block}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes popOut{from{opacity:0;transform:translate(10px,14px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:translate(-10px,14px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes glow{0%,100%{box-shadow:0 0 5px #4d7bff}50%{box-shadow:0 0 13px #7fa0ff}}
+@keyframes drift{0%,100%{background-position:0 0,100% 100%,0 0}50%{background-position:40px 30px,calc(100% - 40px) calc(100% - 30px),0 0}}
+button,.row{-webkit-tap-highlight-color:transparent}
+button{transition:transform .15s cubic-bezier(.3,.7,.4,1.4),background .2s,box-shadow .25s,opacity .2s}
+button:active{transform:scale(.92)}
+.btn:hover{box-shadow:0 10px 30px #2d5bff80;transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+#send:hover{transform:scale(1.08);box-shadow:0 0 30px #ffffff66}
+.row{transition:background .22s,transform .18s,box-shadow .25s}
+.row:active{transform:scale(.98)}
+.ov{animation:fade .22s ease}
+.ov .card{animation:rise .32s cubic-bezier(.2,.9,.25,1.05)}
+.ov .big{animation:rise .35s cubic-bezier(.2,.9,.25,1)}
+.m.new.out{animation:popOut .32s cubic-bezier(.2,.9,.25,1.1);transform-origin:100% 100%}
+.m.new.in{animation:popIn .32s cubic-bezier(.2,.9,.25,1.1);transform-origin:0 100%}
+#msgs.enter{animation:enter .34s cubic-bezier(.2,.8,.25,1)}
+#bar,#emoji{animation:rise .24s cubic-bezier(.2,.9,.25,1)}
+.dot{animation:glow 2.4s ease-in-out infinite}
+.auth{animation:drift 18s ease-in-out infinite}
+.pv,#hsub{transition:color .25s}
+input,textarea{transition:border-color .2s,box-shadow .25s,background .2s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:700px){#side{width:100%}#main{position:fixed;inset:0;transform:translateX(100%);transition:transform .38s cubic-bezier(.22,.8,.2,1);z-index:5}body.chat #main{transform:none}#back{display:block}}
 </style>
 </head>
 <body>
@@ -146,7 +173,7 @@ function openImg(u) {
   document.body.append(ov);
 }
 
-let me, myProfile, peer = null, found = null, msgs = [], editing = null, replyTo = null, room = null, online = new Set(), lastTyping = 0;
+let me, myProfile, peer = null, found = null, msgs = [], editing = null, replyTo = null, room = null, online = new Set(), lastTyping = 0, animId = null;
 const typing = {}, drafts = new Map();
 const chats = new Map(), profiles = new Map();
 
@@ -250,7 +277,7 @@ async function incoming(m) {
   const c = chats.get(m.sender) || { unread: 0 };
   c.last = m; if (!open) c.unread++;
   chats.set(m.sender, c);
-  if (open) { msgs.push(m); drawMsgs(); markRead(); } else beep();
+  if (open) { msgs.push(m); animId = m.id; drawMsgs(); markRead(); } else beep();
   renderList();
 }
 
@@ -321,6 +348,7 @@ async function openChat(p) {
     .order('created_at').limit(200);
   if (!peer || peer.id !== p.id) return;
   msgs = data || []; drawMsgs(); renderList(); markRead(); $('#inp').focus();
+  const mb = $('#msgs'); mb.classList.remove('enter'); void mb.offsetWidth; mb.classList.add('enter');
 }
 function linkify(t) {
   return t.split(/(https?:\/\/[^\s<]+)/g).map((s, i) => i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer', onclick: e => e.stopPropagation() }, s) : s);
@@ -335,10 +363,13 @@ function drawMsgs(keep) {
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
     const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (mine ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
-    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : ''), onclick: () => msgMenu(m) }, quote, img, m.body ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
+    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => msgMenu(m) }, quote, img, m.body ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
   });
   b.replaceChildren(...out);
-  b.scrollTop = keep ? st : b.scrollHeight;
+  if (keep) b.scrollTop = st;
+  else if (animId != null) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' });
+  else b.scrollTop = b.scrollHeight;
+  animId = null;
   b.dataset.stick = keep ? '' : '1';
   if (!keep) setTimeout(() => { b.dataset.stick = ''; }, 2500);
 }
@@ -372,7 +403,7 @@ async function sendMsg(body, image_url = null) {
   if (error) return alert('Не отправлено: ' + error.message);
   replyTo = null; $('#bar').hidden = true;
   msgs.push(data); chats.set(peer.id, { last: data, unread: 0 });
-  drawMsgs(); renderList();
+  animId = data.id; drawMsgs(); renderList();
 }
 async function send() {
   const t = $('#inp').value.trim(); if (!peer || !t) return;
@@ -495,23 +526,67 @@ function profileModal(p) {
 
 /* ---------- снег ---------- */
 (function () {
-  const c = $('#snow'), x = c.getContext('2d');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  let w, ht; const f = [];
-  const mk = top => ({ x: Math.random() * w, y: top ? -10 : Math.random() * ht, r: Math.random() * 2.4 + 0.8, v: Math.random() * 0.9 + 0.4, s: Math.random() * 6.28, d: Math.random() * 0.02 + 0.005 });
-  const rs = () => { w = c.width = innerWidth; ht = c.height = innerHeight; const n = Math.min(110, Math.round(w * ht / 14000)); while (f.length < n) f.push(mk(false)); f.length = n; };
+  const c = $('#snow'), x = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  let W = 0, H = 0;
+  const crystal = (sz, style) => {
+    const k = document.createElement('canvas'); k.width = k.height = Math.round(sz * dpr);
+    const g = k.getContext('2d'); g.scale(dpr, dpr); g.translate(sz / 2, sz / 2);
+    g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = Math.max(1.1, sz / 16);
+    g.shadowColor = '#a9c1ff'; g.shadowBlur = sz / 7;
+    const R = sz / 2 - 3, br = style ? [[0.55, 0.36]] : [[0.4, 0.34], [0.68, 0.22]];
+    for (let i = 0; i < 6; i++) {
+      g.save(); g.rotate(i * Math.PI / 3); g.beginPath();
+      g.moveTo(0, 0); g.lineTo(0, -R);
+      for (const [t, l] of br) { const y = -R * t, d = R * l; g.moveTo(0, y); g.lineTo(-d, y - d); g.moveTo(0, y); g.lineTo(d, y - d); }
+      g.stroke(); g.restore();
+    }
+    if (style) { g.beginPath(); g.arc(0, 0, R * 0.22, 0, 6.283); g.stroke(); }
+    return k;
+  };
+  const dotSprite = (() => {
+    const s = 24, k = document.createElement('canvas'); k.width = k.height = s * dpr;
+    const g = k.getContext('2d'); g.scale(dpr, dpr);
+    const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(210,225,255,.55)'); r.addColorStop(1, 'rgba(160,190,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, s, s);
+    return k;
+  })();
+  const crystals = [crystal(44, 0), crystal(44, 1)];
+  const mk = fresh => {
+    const z = Math.pow(Math.random(), 1.4);
+    const cr = z > 0.25 && Math.random() < 0.7;
+    return { x: Math.random() * W, y: fresh ? -50 : Math.random() * H, z, cr,
+      s: cr ? 8 + z * 24 : 4 + z * 9, v: 0.22 + z * 0.85, a: 0.3 + z * 0.65,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.024 * (0.4 + z),
+      p: Math.random() * 6.28, f: 0.5 + Math.random() * 0.8,
+      sp: cr ? crystals[Math.floor(Math.random() * crystals.length)] : dotSprite };
+  };
+  const flakes = [];
+  const rs = () => {
+    W = innerWidth; H = innerHeight;
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const n = Math.min(95, Math.max(30, Math.round(W * H / 15000)));
+    while (flakes.length < n) flakes.push(mk(false));
+    flakes.length = n;
+  };
   rs(); addEventListener('resize', rs);
-  (function t() {
-    x.clearRect(0, 0, w, ht);
-    for (const p of f) {
-      p.s += p.d; p.y += p.v; p.x += Math.sin(p.s) * 0.5;
-      if (p.y > ht + 10) Object.assign(p, mk(true));
-      x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283);
-      x.fillStyle = 'rgba(255,255,255,' + Math.min(1, 0.35 + p.r / 4.5) + ')';
-      x.shadowColor = '#9db8ff'; x.shadowBlur = p.r * 3; x.fill();
+  let last = performance.now();
+  (function t(now) {
+    const dt = Math.min(3, (now - last) / 16.67); last = now;
+    const gust = Math.sin(now / 5200) * 0.32 + Math.sin(now / 1900) * 0.1;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    for (const p of flakes) {
+      p.p += 0.012 * p.f * dt; p.r += p.vr * dt;
+      p.y += p.v * dt; p.x += (Math.sin(p.p) * 0.3 + gust * (0.25 + p.z)) * dt;
+      if (p.y > H + 40) Object.assign(p, mk(true));
+      if (p.x < -40) p.x = W + 40; else if (p.x > W + 40) p.x = -40;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.globalAlpha = p.a;
+      const s = p.cr ? p.s : p.s * 2.2;
+      x.drawImage(p.sp, -s / 2, -s / 2, s, s); x.restore();
     }
     requestAnimationFrame(t);
-  })();
+  })(last);
 })();
 
 /* ---------- старт ---------- */
