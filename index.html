@@ -66,13 +66,15 @@ label{font-size:13px;color:var(--muted);margin-bottom:-4px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ВСТАВЬТЕ СВОИ ДАННЫЕ: Supabase → Project Settings → API
-const SUPABASE_URL = 'ВСТАВЬТЕ_URL_ПРОЕКТА';
-const SUPABASE_KEY = 'ВСТАВЬТЕ_ANON_KEY';
+const SUPABASE_URL = 'https://bnixxvtbfakvxagmtigp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_FeG2MAeseyKJhXNqFueTtA_ANucvVg1';
 
+const errs = [];
 function fatal(m) {
+  errs.push(m);
   let d = document.getElementById('fatal');
   if (!d) { d = document.createElement('pre'); d.id = 'fatal'; d.style.cssText = 'color:#fff;background:#b00020;margin:0;padding:16px;white-space:pre-wrap;position:fixed;inset:0;z-index:99;overflow:auto'; document.body.append(d); }
-  d.textContent = 'Ошибка: ' + m + '\n\nСделайте скриншот этого экрана и отправьте Claude.';
+  d.textContent = 'Ошибки:\n' + errs.join('\n') + '\n\nСделайте скриншот этого экрана и отправьте Claude.';
 }
 window.addEventListener('error', e => fatal(e.message));
 let sb;
@@ -295,7 +297,7 @@ function profileModal(p) {
 
 /* ---------- старт ---------- */
 let booted = null;
-sb.auth.onAuthStateChange((ev, s) => {
+if (sb) sb.auth.onAuthStateChange((ev, s) => {
   if (s && s.user) {
     if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
   } else {
@@ -303,7 +305,7 @@ sb.auth.onAuthStateChange((ev, s) => {
     sb.removeAllChannels(); document.body.classList.remove('chat'); authScreen();
   }
 });
-authScreen();
+if (sb) authScreen();
 </script>
 </body>
 </html>
