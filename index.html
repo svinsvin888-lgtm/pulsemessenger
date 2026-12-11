@@ -190,6 +190,26 @@ body.srch #nav{display:none}
 .ge{position:relative;display:inline-block;text-align:center;flex:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 .ge img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ge.ok .gt{visibility:hidden}
+#call{position:fixed;inset:0;z-index:60;background:#050505;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(40px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px));color:#fff;animation:rise .25s}
+#cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#call.aud #cv{width:1px;height:1px;opacity:0}
+#cl{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));width:96px;height:132px;object-fit:cover;border-radius:16px;border:1px solid #333;background:#111;transform:scaleX(-1);z-index:2}
+#call.aud #cl,#call.cam0 #cl{display:none}
+#ci{position:relative;z-index:1;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6vh}
+#ci h2{margin:12px 0 0;font-size:26px}
+#cs{color:#bbb;font-size:16px;font-variant-numeric:tabular-nums}
+#call.vid.act #ci .av{display:none}
+#call.vid.act #ci{margin-top:0;text-shadow:0 1px 8px #000}
+#cc{position:relative;z-index:1;display:flex;gap:28px;align-items:flex-start}
+.cb{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#ccc}
+.cbtn{width:64px;height:64px;border-radius:50%;background:#262626;color:#fff;display:grid;place-items:center;touch-action:manipulation}
+.cbtn svg{width:28px;height:28px;fill:currentColor}
+.cbtn.on,.cbtn.acc{background:#fff;color:#000}
+.cbtn.end{background:#e5384a;color:#fff}
+.cbtn.end svg{transform:rotate(135deg)}
+.cbk{width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;flex:none}
+.cbk svg{width:22px;height:22px;fill:currentColor}
+.crow{display:flex;gap:8px}.crow .btn{flex:1}
 </style>
 </head>
 <body>
@@ -354,6 +374,7 @@ async function boot(user) {
       setTimeout(() => { renderList(); updHead(); }, 3200);
     })
     .subscribe(s => { if (s === 'SUBSCRIBED') room.track({ t: Date.now() }); });
+  listenInvites();
 }
 async function loadProfiles(ids) {
   const need = [...new Set(ids)].filter(i => !profiles.has(i));
@@ -481,6 +502,7 @@ function renderList() {
     if (!found.length) l.append(h('p', { class: 'mut pad' }, 'Никого не найдено'));
     return found.forEach(p => l.append(row(p, p.isChat ? (p.kind === 'channel' ? 'Канал' : 'Группа') + (p.username ? ' · @' + p.username : '') : '@' + p.username + ' · ID ' + p.num_id)));
   }
+  if (tab === 'calls') return callsView(l);
   if (tab === 'contacts') {
     const nm = u => (u.display_name || u.username).toLowerCase();
     const ppl = [...chats.keys()].map(id => profiles.get(id)).filter(u => u && !u.isChat && u.id !== me.id).sort((a, b) => nm(a) < nm(b) ? -1 : 1);
@@ -701,7 +723,10 @@ function profileModal(p) {
     body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.display_name || p.username),
       h('p', { class: 'mut ctr' }, '@' + p.username + ' · ID ' + p.num_id), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
       h('p', { class: 'mut ctr' }, 'В мессенджере с ' + new Date(p.created_at).toLocaleDateString('ru')),
-      h('button', { class: 'btn', onclick: () => { close(); openChat(p); } }, 'Написать')];
+      h('div', { class: 'crow' },
+        h('button', { class: 'btn', onclick: () => { close(); startCall(p, false); } }, 'Позвонить'),
+        h('button', { class: 'btn', onclick: () => { close(); startCall(p, true); } }, 'Видеозвонок')),
+      h('button', { class: 'lnk', onclick: () => { close(); openChat(p); } }, 'Написать')];
   }
   const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
   document.body.append(ov);
@@ -843,6 +868,7 @@ async function chatModal(p) {
 /* ---------- нижняя панель ---------- */
 const ICO = {
   chats: '<svg viewBox="0 0 28 28"><path d="M10.5 3.5C5.5 3.5 1.5 7 1.5 11.3c0 2.3 1.2 4.4 3 5.8l-.8 3.9 4.2-2.2c.8.2 1.7.3 2.6.3 5 0 9-3.5 9-7.8s-4-7.8-9-7.8z"/><path d="M21.6 10.3c.9 1 1.4 2.3 1.4 3.7 0 2.4-1.5 4.5-3.7 5.6 1 .3 2 .5 3.2.5.7 0 1.4-.1 2-.3l3 1.4-.8-3.4c1-.9 1.6-2.2 1.6-3.6 0-2.5-1.8-4.6-4.3-5.4-.7-.2-1.5-.4-2.4-.5z" opacity=".55"/></svg>',
+  calls: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
   contacts: '<svg viewBox="0 0 28 28"><circle cx="14" cy="9" r="5"/><path d="M4 23.2c0-4.6 4.2-7.7 10-7.7s10 3.1 10 7.7c0 .9-.7 1.6-1.6 1.6H5.6c-.9 0-1.6-.7-1.6-1.6z"/></svg>'
 };
 function renderTabs() {
@@ -852,13 +878,14 @@ function renderTabs() {
   if (sig === tabSig) return; tabSig = sig;
   const icon = k => { const d = document.createElement('div'); d.innerHTML = ICO[k]; return d.firstChild; };
   const btn = (k, label, ic, badge) => h('button', { class: 'ni' + (tab === k ? ' on' : ''), onclick: () => setTab(k) }, ic, h('span', {}, label), badge ? h('i', { class: 'nb' }, badge > 99 ? '99+' : badge) : '');
-  nav.replaceChildren(btn('contacts', 'Контакты', icon('contacts')), btn('chats', 'Чаты', icon('chats'), n), btn('settings', 'Настройки', av(myProfile, 26)));
+  nav.replaceChildren(btn('contacts', 'Контакты', icon('contacts')), btn('calls', 'Звонки', icon('calls')), btn('chats', 'Чаты', icon('chats'), n), btn('settings', 'Настройки', av(myProfile, 26)));
 }
 function setTab(t) {
   tab = t; found = null;
   const q = $('#q'); if (q) q.value = '';
   $('.top').hidden = t === 'settings';
   renderTabs(); renderList();
+  if (t === 'calls') loadCalls();
 }
 function settingsView(l) {
   const item = (t, f, danger) => h('button', { class: 'mi' + (danger ? ' danger' : ''), style: 'width:100%', onclick: f }, t);
@@ -1006,6 +1033,196 @@ function voiceEl(m) {
   return h('div', { class: 'vm' }, btn, wv, time);
 }
 
+/* ---------- звонки (WebRTC) ---------- */
+// Для звонков через мобильный интернет и сложные сети добавьте TURN-сервер, например:
+// { urls: 'turn:ВАШ-СЕРВЕР:3478', username: 'логин', credential: 'пароль' }
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+const PH = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
+const VID = '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>';
+const MIC = '<svg viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>';
+let call = null, callLog = [], invCh = null, ringIv = null, ringCtx = null;
+const stopStream = s => { if (s) s.getTracks().forEach(t => t.stop()); };
+const sig = p => { if (call && call.ch) call.ch.send({ type: 'broadcast', event: 'sig', payload: p }); };
+
+function listenInvites() {
+  if (invCh) sb.removeChannel(invCh);
+  invCh = sb.channel('inv:' + me.id).on('broadcast', { event: 'invite' }, ({ payload }) => onInvite(payload)).subscribe();
+}
+function sendInvite(toId, payload) {
+  const ch = sb.channel('inv:' + toId);
+  ch.subscribe(s => { if (s === 'SUBSCRIBED') { ch.send({ type: 'broadcast', event: 'invite', payload }); setTimeout(() => sb.removeChannel(ch), 1500); } });
+}
+async function openCallCh(id, handler) {
+  const ch = sb.channel('call:' + id, { config: { broadcast: { self: false } } });
+  ch.on('broadcast', { event: 'sig' }, ({ payload }) => handler(payload));
+  await new Promise(res => ch.subscribe(s => { if (s === 'SUBSCRIBED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') res(); }));
+  return ch;
+}
+function media(video) {
+  return navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { facingMode: 'user' } : false });
+}
+async function startCall(p, video) {
+  if (!p || p.isChat || p.id === me.id) return;
+  if (call) return alert('Вы уже в звонке');
+  if (!navigator.mediaDevices || !window.RTCPeerConnection) return alert('Звонки не поддерживаются в этом браузере');
+  let local;
+  try { local = await media(video); }
+  catch (e) { return alert('Нет доступа к микрофону' + (video ? ' или камере' : '') + '. Разрешите его в настройках браузера.'); }
+  if (call) return stopStream(local);
+  const id = crypto.randomUUID();
+  const c = call = { id, peer: p, video, dir: 'out', local, status: 'calling', pending: [], muted: false, camOff: false };
+  showCall();
+  const ch = await openCallCh(id, m => onSig(id, m));
+  if (call !== c) return sb.removeChannel(ch);
+  c.ch = ch;
+  sendInvite(p.id, { callId: id, from: me.id, video });
+  c.ringT = setTimeout(() => endCall('missed'), 45000);
+}
+async function onInvite(pl) {
+  if (!pl || !pl.callId || pl.from === me.id) return;
+  if (call) {
+    const ch = await openCallCh(pl.callId, () => {});
+    ch.send({ type: 'broadcast', event: 'sig', payload: { t: 'busy' } }); setTimeout(() => sb.removeChannel(ch), 800); return;
+  }
+  await loadProfiles([pl.from]);
+  const p = profiles.get(pl.from); if (!p || call) return;
+  const id = pl.callId;
+  const c = call = { id, peer: p, video: !!pl.video, dir: 'in', status: 'ringing', pending: [], muted: false, camOff: false };
+  showCall(); ringStart(); document.title = '📞 Входящий звонок';
+  c.ringT = setTimeout(() => endCall('missed', false), 45000);
+  c.chP = openCallCh(id, m => onSig(id, m)).then(ch => { if (call === c) c.ch = ch; else if (!c.ending) sb.removeChannel(ch); return ch; });
+}
+async function acceptCall() {
+  const c = call; if (!c || c.dir !== 'in' || c.status !== 'ringing') return;
+  c.status = 'connecting'; ringStop(); clearTimeout(c.ringT); renderCall();
+  try { c.local = await media(c.video); }
+  catch (e) { alert('Нет доступа к микрофону' + (c.video ? ' или камере' : '') + '.'); return endCall('declined', true, 'decline'); }
+  if (call !== c) return stopStream(c.local);
+  await c.chP; if (call !== c) return;
+  makePc(); sig({ t: 'accept' });
+}
+function makePc() {
+  const c = call, pc = new RTCPeerConnection(ICE); c.pc = pc;
+  c.local.getTracks().forEach(t => pc.addTrack(t, c.local));
+  pc.onicecandidate = e => { if (e.candidate && call === c) sig({ t: 'ice', c: e.candidate }); };
+  pc.ontrack = e => { c.remote = e.streams[0] || new MediaStream([e.track]); attachRemote(); };
+  pc.onconnectionstatechange = () => {
+    if (call !== c) return;
+    if (pc.connectionState === 'connected' && !c.t0) {
+      c.t0 = Date.now(); c.status = 'active'; clearTimeout(c.ringT); c.timer = setInterval(updCallTime, 1000); renderCall();
+    } else if (pc.connectionState === 'failed') {
+      endCall(c.t0 ? 'completed' : 'missed');
+      alert('Не удалось соединиться. Если звонок не идёт через мобильную сеть, нужен TURN-сервер.');
+    }
+  };
+}
+async function flushIce(c) { for (const x of c.pending.splice(0)) await c.pc.addIceCandidate(x).catch(() => {}); }
+async function onSig(id, m) {
+  const c = call; if (!c || c.id !== id || !m) return;
+  try {
+    if (m.t === 'accept' && c.dir === 'out' && !c.pc) {
+      clearTimeout(c.ringT); c.status = 'connecting'; renderCall(); makePc();
+      await c.pc.setLocalDescription(await c.pc.createOffer()); sig({ t: 'offer', d: c.pc.localDescription });
+    } else if (m.t === 'offer' && c.dir === 'in' && c.pc) {
+      await c.pc.setRemoteDescription(m.d); await flushIce(c);
+      await c.pc.setLocalDescription(await c.pc.createAnswer()); sig({ t: 'answer', d: c.pc.localDescription });
+    } else if (m.t === 'answer' && c.dir === 'out' && c.pc) {
+      await c.pc.setRemoteDescription(m.d); await flushIce(c);
+    } else if (m.t === 'ice') {
+      if (c.pc && c.pc.remoteDescription) await c.pc.addIceCandidate(m.c).catch(() => {}); else c.pending.push(m.c);
+    } else if (m.t === 'decline') endCall('declined', false);
+    else if (m.t === 'busy') { endCall('missed', false); alert('Абонент занят'); }
+    else if (m.t === 'bye') endCall(c.t0 ? 'completed' : 'missed', false);
+  } catch (e) { console.warn(e); }
+}
+function endCall(status, notify = true, evt = 'bye') {
+  const c = call; if (!c) return; call = null;
+  clearTimeout(c.ringT); clearInterval(c.timer); ringStop(); updTitle();
+  c.ending = true;
+  if (notify) {
+    const bye = ch => { try { ch.send({ type: 'broadcast', event: 'sig', payload: { t: evt } }); } catch (e) {} };
+    if (c.ch) bye(c.ch); else if (c.chP) c.chP.then(ch => { bye(ch); setTimeout(() => sb.removeChannel(ch), 700); });
+  }
+  if (c.dir === 'out') logCall(c, c.t0 ? 'completed' : status, c.t0 ? Math.round((Date.now() - c.t0) / 1000) : 0);
+  if (c.pc) { c.pc.onconnectionstatechange = null; c.pc.close(); }
+  stopStream(c.local);
+  setTimeout(() => { if (c.ch) sb.removeChannel(c.ch); }, 700);
+  const o = $('#call'); if (o) o.remove();
+}
+async function logCall(c, status, dur) {
+  const { error } = await sb.from('calls').insert({ caller: me.id, callee: c.peer.id, kind: c.video ? 'video' : 'audio', status, duration: dur });
+  if (!error && tab === 'calls') loadCalls();
+}
+async function loadCalls() {
+  const { data } = await sb.from('calls').select('*').order('created_at', { ascending: false }).limit(60);
+  callLog = data || [];
+  await loadProfiles(callLog.map(x => x.caller === me.id ? x.callee : x.caller));
+  if (tab === 'calls') renderList();
+}
+function callsView(l) {
+  if (!callLog.length) l.append(h('p', { class: 'mut pad' }, 'Звонков пока нет. Откройте профиль человека и нажмите «Позвонить».'));
+  callLog.forEach(x => {
+    const out = x.caller === me.id, u = profiles.get(out ? x.callee : x.caller); if (!u) return;
+    const miss = x.status !== 'completed';
+    const sub = out ? '↗ Исходящий' + (miss ? (x.status === 'declined' ? ' · отклонён' : ' · без ответа') : ' · ' + fmtDur(x.duration))
+      : miss ? '↙ Пропущенный' : '↙ Входящий · ' + fmtDur(x.duration);
+    const r = row(u, sub, new Date(x.created_at).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+    if (!out && miss) r.querySelector('.pv').style.color = '#ff6b7a';
+    r.append(h('button', { class: 'cbk', title: 'Позвонить', innerHTML: x.kind === 'video' ? VID : PH, onclick: e => { e.stopPropagation(); startCall(u, x.kind === 'video'); } }));
+    l.append(r);
+  });
+}
+function ringStart() {
+  ringStop();
+  try { ringCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const ring = () => {
+    if (!ringCtx) return;
+    [0, 0.35].forEach(d => {
+      const t = ringCtx.currentTime + d, o = ringCtx.createOscillator(), g = ringCtx.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(g); g.connect(ringCtx.destination); o.start(t); o.stop(t + 0.3);
+    });
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  };
+  if (ringCtx.resume) ringCtx.resume().catch(() => {});
+  ring(); ringIv = setInterval(ring, 2200);
+}
+function ringStop() {
+  clearInterval(ringIv); ringIv = null;
+  if (ringCtx) { ringCtx.close().catch(() => {}); ringCtx = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
+}
+function showCall() {
+  if (!$('#call')) {
+    const cl = h('video', { id: 'cl', autoplay: true, playsInline: true });
+    cl.muted = true;
+    document.body.append(h('div', { id: 'call' }, h('video', { id: 'cv', autoplay: true, playsInline: true }), cl, h('div', { id: 'ci' }), h('div', { id: 'cc' })));
+  }
+  renderCall();
+}
+function attachRemote() {
+  const v = $('#cv'); if (!v || !call || !call.remote) return;
+  v.srcObject = call.remote; const p = v.play(); if (p) p.catch(() => {});
+}
+function updCallTime() { const e = $('#cs'); if (e && call && call.t0) e.textContent = fmtDur((Date.now() - call.t0) / 1000); }
+function renderCall() {
+  const c = call, o = $('#call'); if (!c || !o) return;
+  o.className = (c.video ? 'vid' : 'aud') + (c.status === 'active' ? ' act' : '') + (c.camOff ? ' cam0' : '');
+  const cl = $('#cl'); if (c.video && c.local && cl.srcObject !== c.local) cl.srcObject = c.local;
+  const st = c.status === 'calling' ? 'Вызов…' : c.status === 'ringing' ? (c.video ? 'Входящий видеозвонок' : 'Входящий звонок')
+    : c.status === 'connecting' ? 'Соединение…' : fmtDur((Date.now() - c.t0) / 1000);
+  $('#ci').replaceChildren(av(c.peer, 120), h('h2', {}, c.peer.display_name || c.peer.username), h('div', { id: 'cs' }, st));
+  const b = (cls, ic, label, fn) => h('div', { class: 'cb' }, h('button', { class: 'cbtn ' + cls, innerHTML: ic, onclick: fn }), h('span', {}, label));
+  $('#cc').replaceChildren(...(c.status === 'ringing'
+    ? [b('end', PH, 'Отклонить', () => endCall('declined', true, 'decline')), b('acc', c.video ? VID : PH, 'Принять', acceptCall)]
+    : [b(c.muted ? 'on' : '', MIC, c.muted ? 'Звук выкл' : 'Микрофон', toggleMic),
+       ...(c.video ? [b(c.camOff ? 'on' : '', VID, 'Камера', toggleCam)] : []),
+       b('end', PH, 'Завершить', () => endCall(c.t0 ? 'completed' : 'missed'))]));
+}
+function toggleMic() { const c = call; if (!c) return; c.muted = !c.muted; c.local.getAudioTracks().forEach(t => { t.enabled = !c.muted; }); renderCall(); }
+function toggleCam() { const c = call; if (!c) return; c.camOff = !c.camOff; c.local.getVideoTracks().forEach(t => { t.enabled = !c.camOff; }); renderCall(); }
+
 /* ---------- свайп вправо = свернуть чат ---------- */
 (function () {
   let sx = null, sy = 0, st = 0, dx = 0, lock = null;
@@ -1107,7 +1324,7 @@ if (sb) sb.auth.onAuthStateChange((ev, s) => {
   if (s && s.user) {
     if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
   } else {
-    booted = null; tab = 'chats'; tabSig = ''; me = peer = null; found = null; chats.clear(); profiles.clear();
+    endCall('missed'); booted = null; tab = 'chats'; tabSig = ''; me = peer = null; found = null; chats.clear(); profiles.clear();
     sb.removeAllChannels(); document.body.classList.remove('chat'); authScreen();
   }
 });
