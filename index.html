@@ -186,18 +186,36 @@ body.srch #nav{display:none}
 /* видеосообщения */
 .m.vid,.m.in.vid,.m.out.vid{background:none!important;border:0!important;box-shadow:none!important;padding:2px 2px 0}
 .m.vid small{color:var(--muted)!important}
-.vc{position:relative;width:min(62vw,236px);aspect-ratio:1;border-radius:50%;padding:3px;background:conic-gradient(#fff calc(var(--p,0)*1%),#ffffff2e 0);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.vc video{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#111;display:block;transform:translateZ(0)}
-.vc .vpl{position:absolute;inset:3px;border-radius:50%;display:grid;place-items:center;background:#0000002e;color:#fff;pointer-events:none;transition:opacity .2s}
-.vc .vpl svg{width:44px;height:44px;fill:currentColor;filter:drop-shadow(0 2px 6px #0008)}
-.vc.play .vpl{opacity:0}
-.vc .vdu{position:absolute;left:12px;bottom:12px;background:#000a;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+.vc{position:relative;width:min(62vw,236px);aspect-ratio:1;border-radius:50%;padding:3px;background:conic-gradient(#fff calc(var(--p,0)*1%),#ffffff2e 0);transition:--p .25s linear,transform .45s cubic-bezier(.2,.9,.25,1.1),box-shadow .45s;cursor:pointer;-webkit-tap-highlight-color:transparent;box-sizing:border-box;isolation:isolate}
+.vc .vcv{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;clip-path:circle(50% at 50% 50%);-webkit-mask-image:radial-gradient(circle,#000 69.5%,#0000 70%);mask-image:radial-gradient(circle,#000 69.5%,#0000 70%);background:#111;transform:translateZ(0)}
+.vc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;border-radius:50%;transform:scale(1.001);transition:transform .5s cubic-bezier(.2,.9,.25,1)}
+.vc video::-webkit-media-controls,.vc video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
+.vc .vpl{position:absolute;inset:0;display:grid;place-items:center;background:#00000033;color:#fff;pointer-events:none;transition:opacity .35s ease,transform .35s ease}
+.vc .vpl svg{width:46px;height:46px;fill:currentColor;filter:drop-shadow(0 2px 8px #0009);animation:vbreath 2.4s ease-in-out infinite}
+.vc.play{transform:scale(1.045);box-shadow:0 0 0 0 #ffffff55,0 8px 28px #00000066;animation:vglow 2s ease-in-out infinite}
+.vc.play video{transform:scale(1.06)}
+.vc.play .vpl{opacity:0;transform:scale(1.4)}
+@keyframes vbreath{50%{transform:scale(1.12);opacity:.8}}
+@keyframes vglow{0%,100%{box-shadow:0 0 0 0 #ffffff40,0 8px 28px #00000066}50%{box-shadow:0 0 0 9px #ffffff00,0 8px 28px #00000066}}
+.vc .vdu{position:absolute;left:12px;bottom:12px;background:#000a;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none;transition:opacity .3s}
+.vc.play .vdu{opacity:.85}
 #vcam{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;background:#1a1a1a;border:1px solid #2c2c2c;touch-action:manipulation}
 #form.has #vcam{display:none}
-#vrec{position:fixed;inset:0;z-index:30;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:16px;animation:fade .2s ease}
-#vrec .vcc{position:relative;width:min(80vw,340px);aspect-ratio:1;border-radius:50%;padding:4px;background:conic-gradient(#ff4d5e calc(var(--p,0)*1%),#ffffff2e 0)}
-#vrec video{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#111;display:block}
+#vrec{position:fixed;inset:0;z-index:30;background:#000d;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:16px;animation:fade .3s ease}
+#vrec .vcc{position:relative;width:min(80vw,340px);aspect-ratio:1;border-radius:50%;padding:5px;box-sizing:border-box;background:conic-gradient(#ff4d5e calc(var(--p,0)*1%),#ffffff2e 0);transition:--p .15s linear;animation:vin .55s cubic-bezier(.2,.9,.25,1.1) both}
+#vrec .vcc .vcv{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;clip-path:circle(50% at 50% 50%);-webkit-mask-image:radial-gradient(circle,#000 69.5%,#0000 70%);mask-image:radial-gradient(circle,#000 69.5%,#0000 70%);background:#111;transform:translateZ(0)}
+#vrec.on .vcc{animation:vin .55s cubic-bezier(.2,.9,.25,1.1) both,vrecp 1.6s ease-in-out .55s infinite}
+#vrec.sending .vcc{animation:vout .6s ease-in forwards}
+@keyframes vin{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+@keyframes vout{to{transform:scale(.15) translateY(120px);opacity:0}}
+@keyframes vrecp{0%,100%{box-shadow:0 0 0 0 #ff4d5e66}50%{box-shadow:0 0 0 16px #ff4d5e00}}
+#vrec video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111;display:block;border-radius:50%}
 #vrec video.mir{transform:scaleX(-1)}
+#vrec .vbt button{transition:transform .2s cubic-bezier(.2,.9,.25,1.2),background .3s}
+#vrec .vbt button:active{transform:scale(.88)}
+#vrec .vbt button.rd{animation:vbtn 1.8s ease-in-out infinite}
+@keyframes vbtn{50%{transform:scale(1.08)}}
 #vrec .vt2{display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
 #vrec .vbt{display:flex;align-items:center;gap:26px}
 #vrec .vbt button{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#ffffff22;color:#fff;font-size:20px}
@@ -1275,9 +1293,9 @@ async function vidStart() {
   vrec = { busy: true, facing: 'user' };
   const ok = await vidCam();
   if (!ok) return;
-  const vd = h('video', { autoplay: true, muted: true, playsinline: true, class: 'mir' }); vd.muted = true;
+  const vd = vidTag(); vd.muted = true; vd.autoplay = true; vd.className = 'mir';
   const tm = h('span', { id: 'vtime' }, '0:' + String(VID_MAX).padStart(2, '0'));
-  const ring = h('div', { class: 'vcc' }, vd);
+  const ring = h('div', { class: 'vcc' }, h('div', { class: 'vcv' }, vd));
   const bt = h('button', { class: 'rd', title: 'Начать запись', onclick: () => (vrec && vrec.mr ? vidStop(true) : vidRec()) }, '●');
   const flip = h('button', { title: 'Сменить камеру', onclick: async () => { if (!vrec || vrec.mr) return; vrec.facing = vrec.facing === 'user' ? 'environment' : 'user'; vrec.stream.getTracks().forEach(t => t.stop()); const ok2 = await vidCam(); if (ok2) vidAttach(); else { const o = $('#vrec'); if (o) o.remove(); } } }, '⟳');
   const ov = h('div', { id: 'vrec' }, ring, h('div', { class: 'vt2' }, h('span', { class: 'rdot', hidden: true, id: 'vdot' }), tm),
@@ -1311,7 +1329,7 @@ function vidRec() {
     r.tm.textContent = fmtDur(sec); r.ring.style.setProperty('--p', Math.min(100, sec / VID_MAX * 100));
     if (sec >= VID_MAX) vidStop(true);
   }, 100);
-  $('#vdot').hidden = false; r.bt.className = 'go'; r.bt.textContent = '➤'; r.bt.title = 'Отправить';
+  $('#vrec').classList.add('on'); $('#vdot').hidden = false; r.bt.className = 'go'; r.bt.textContent = '➤'; r.bt.title = 'Отправить';
   const h2 = $('#vrec .vh'); if (h2) h2.textContent = 'Идёт запись… нажмите ➤, чтобы отправить';
   mr.start(250);
 }
@@ -1324,7 +1342,7 @@ async function vidStop(send) {
   r.stream.getTracks().forEach(t => t.stop());
   const o = $('#vrec');
   if (!send || ms < 700 || peer !== target || !r.chunks.length) { if (o) o.remove(); return; }
-  if (o) { o.querySelector('.vh').textContent = 'Отправка…'; o.querySelector('.vbt').hidden = true; }
+  if (o) { o.querySelector('.vh').textContent = 'Отправка…'; o.querySelector('.vbt').hidden = true; o.classList.remove('on'); o.classList.add('sending'); }
   try {
     const blob = new Blob(r.chunks, { type: r.mt.split(';')[0] });
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
@@ -1332,15 +1350,22 @@ async function vidStop(send) {
     const { error } = await sb.storage.from(VID_BUCKET).upload(path, blob, { contentType: blob.type });
     if (error) throw error;
     const url = sb.storage.from(VID_BUCKET).getPublicUrl(path).data.publicUrl;
-    if (o) o.remove();
+    if (o) setTimeout(() => o.remove(), 350);
     await sendMsg('🎥 Видеосообщение', null, { video_url: url, video_dur: Math.max(1, Math.round(ms / 1000)) });
   } catch (e) { if (o) o.remove(); alert('Не удалось отправить видео: ' + e.message + (/bucket|not found/i.test(e.message) ? ' (проверьте, что бакет «' + VID_BUCKET + '» создан в Supabase Storage)' : '')); }
 }
+function vidTag() {
+  const v = document.createElement('video');
+  v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.setAttribute('disablepictureinpicture', ''); v.setAttribute('controlslist', 'nodownload nofullscreen noremoteplayback');
+  v.disableRemotePlayback = true; v.controls = false; v.removeAttribute('controls');
+  return v;
+}
 function videoEl(m) {
   const dur = m.video_dur || 0;
-  const v = h('video', { src: m.video_url, preload: 'metadata', playsinline: true, loop: false });
+  const v = vidTag(); v.preload = 'metadata'; v.src = m.video_url + '#t=0.1';
   const du = h('span', { class: 'vdu' }, fmtDur(dur));
-  const box = h('div', { class: 'vc' }, v, h('div', { class: 'vpl', innerHTML: PLAY }), du);
+  const box = h('div', { class: 'vc' }, h('div', { class: 'vcv' }, v, h('div', { class: 'vpl', innerHTML: PLAY })), du);
   const stop = () => { box.classList.remove('play'); box.style.setProperty('--p', 0); du.textContent = fmtDur(dur); };
   v.ontimeupdate = () => { const d = v.duration || dur || 1; box.style.setProperty('--p', v.currentTime / d * 100); du.textContent = fmtDur(v.currentTime); };
   v.onplay = () => box.classList.add('play'); v.onpause = () => { if (!v.ended) box.classList.remove('play'); };
