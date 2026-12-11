@@ -135,7 +135,11 @@ html,body,#root,#app{height:100dvh}
 #inp{font-size:16px;touch-action:manipulation}
 #send,#att,#emo{touch-action:manipulation}
 @media (pointer:coarse){#head,#form{backdrop-filter:none;background:#0b0b0b}}
-@media (max-width:700px){#main{inset:auto;top:0;left:0;width:100%;height:var(--vvh,100dvh)}}
+@media (max-width:700px){#main{inset:auto;top:var(--vvt,0px);left:0;width:100%;height:var(--vvh,100dvh)}}
+#inp{min-width:0;flex:1 1 0;white-space:pre-wrap;text-overflow:ellipsis}
+#inp::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){#form{gap:5px;padding-left:8px;padding-right:8px}#att,#mic,#vcam,#send{width:38px!important;height:38px!important}#emo{width:30px!important}#att{font-size:22px}}
+@media (max-width:700px){body.chat #side{visibility:hidden;transition:visibility 0s .4s}body:not(.chat) #side{visibility:visible}}
 .btn{background:#f2f2f2;color:#0a0a0a;box-shadow:none}
 .btn:hover{box-shadow:0 0 22px #ffffff30}
 .m.out{background:#ececec;color:#0a0a0a;box-shadow:none}
@@ -407,7 +411,7 @@ function openImg(u) {
 
 const COARSE = matchMedia('(pointer:coarse)').matches;
 if (window.visualViewport) {
-  const fit = () => { document.documentElement.style.setProperty('--vvh', visualViewport.height + 'px'); if (document.activeElement && document.activeElement.id === 'inp') window.scrollTo(0, 0); };
+  const fit = () => { document.documentElement.style.setProperty('--vvh', Math.max(visualViewport.height, 120) + 'px'); document.documentElement.style.setProperty('--vvt', Math.max(0, visualViewport.offsetTop) + 'px'); if (document.activeElement && document.activeElement.id === 'inp') window.scrollTo(0, 0); };
   visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); fit();
 }
 document.addEventListener('focusin', e => { document.body.classList.toggle('typing', e.target.id === 'inp'); document.body.classList.toggle('srch', e.target.id === 'q'); });
@@ -668,7 +672,7 @@ function renderApp() {
       h('div', { id: 'form', hidden: true },
         h('button', { id: 'att', title: 'Отправить фото', onclick: () => $('#file').click() }, '＋'),
         h('input', { id: 'file', type: 'file', accept: 'image/*', hidden: true, onchange: onFile }),
-        h('textarea', { id: 'inp', rows: 1, placeholder: 'Написать сообщение…', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
+        h('textarea', { id: 'inp', rows: 1, placeholder: 'Сообщение', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
         h('button', { id: 'emo', title: 'Смайлики', onclick: toggleEmoji }, '☺'),
         h('button', { id: 'mic', title: 'Записать голосовое', onclick: recStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>' }),
         h('button', { id: 'vcam', title: 'Видеосообщение', onclick: vidStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 6h10a2 2 0 0 1 2 2v1.5l4-2.6c.7-.5 1.6 0 1.6.9v8.4c0 .9-.9 1.4-1.6.9l-4-2.6V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>' }),
