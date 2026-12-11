@@ -333,6 +333,9 @@ body.kb #form{padding-bottom:8px}
 #att:active,#mic:active,#send:active{transform:scale(.9)}
 #att,#mic,#send{transition:transform .18s cubic-bezier(.2,.9,.25,1.2),background .2s}
 @media (max-width:700px){#main{transition:height .28s cubic-bezier(.22,.8,.2,1),top .28s cubic-bezier(.22,.8,.2,1),transform .38s cubic-bezier(.22,.8,.2,1)}}
+#inp{overflow-y:auto;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text;caret-color:#fff;outline:0;font:inherit;font-size:16px;color:var(--text);-webkit-tap-highlight-color:transparent}
+#inp:empty::before{content:attr(data-ph);color:#6c6c6c;pointer-events:none;display:block}
+#inp:focus{box-shadow:none}
 </style>
 </head>
 <body>
@@ -395,6 +398,30 @@ const av = (p, size = 48, saved = false) => {
   if (u) e.style.background = `url("${encodeURI(u)}") center/cover`;
   return e;
 };
+// Поле ввода на contenteditable: iOS не показывает над клавиатурой панель со стрелками и галочкой
+function mkInp(p) {
+  const d = document.createElement('div');
+  d.id = 'inp'; d.dataset.ph = 'Сообщение'; d.spellcheck = true;
+  try { d.contentEditable = 'plaintext-only'; } catch (e) { d.contentEditable = 'true'; }
+  d.setAttribute('role', 'textbox'); d.setAttribute('aria-multiline', 'true'); d.setAttribute('aria-label', 'Сообщение');
+  d.setAttribute('autocapitalize', 'sentences'); d.setAttribute('enterkeyhint', 'enter');
+  const get = () => d.innerText.replace(/\u00a0/g, ' ').replace(/\n$/, '');
+  Object.defineProperty(d, 'value', { get, set: v => { d.textContent = v || ''; } });
+  Object.defineProperty(d, 'selectionStart', { get: () => 0 });
+  Object.defineProperty(d, 'selectionEnd', { get: () => 0 });
+  let saved = null;
+  document.addEventListener('selectionchange', () => { const sel = getSelection(); if (sel.rangeCount && d.contains(sel.anchorNode)) saved = sel.getRangeAt(0).cloneRange(); });
+  d.setRangeText = t => {
+    d.focus();
+    if (saved) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(saved); }
+    else { const r = document.createRange(); r.selectNodeContents(d); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    if (!document.execCommand('insertText', false, t)) d.textContent += t;
+  };
+  d.addEventListener('input', () => { if (!d.textContent) d.innerHTML = ''; });
+  d.addEventListener('paste', e => { if (e.defaultPrevented) return; });
+  for (const k in p) d.addEventListener(k.slice(2), p[k]);
+  return d;
+}
 const hm = d => new Date(d).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 const fmt = d => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? hm(d) : x.toLocaleDateString('ru', { day: 'numeric', month: 'short' }); };
 function ny() {
@@ -429,6 +456,11 @@ if (window.visualViewport) {
   const fit = () => { document.documentElement.style.setProperty('--vvh', Math.max(visualViewport.height, 120) + 'px'); document.documentElement.style.setProperty('--vvt', Math.max(0, visualViewport.offsetTop) + 'px'); document.body.classList.toggle('kb', innerHeight - visualViewport.height > 140); if (document.activeElement && document.activeElement.id === 'inp') window.scrollTo(0, 0); };
   visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); fit();
 }
+// тап по чату или пустому месту закрывает клавиатуру
+document.addEventListener('click', e => {
+  const a = document.activeElement;
+  if (COARSE && a && a.id === 'inp' && e.target.closest && e.target.closest('#msgs')) { a.blur(); e.stopPropagation(); e.preventDefault(); }
+}, true);
 document.addEventListener('focusin', e => { document.body.classList.toggle('typing', e.target.id === 'inp'); document.body.classList.toggle('srch', e.target.id === 'q'); });
 document.addEventListener('focusout', () => document.body.classList.remove('typing', 'srch'));
 let rz;
@@ -688,7 +720,7 @@ function renderApp() {
         h('button', { id: 'att', title: 'Отправить фото', onclick: () => $('#file').click(), innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.4"/></svg>' }),
         h('input', { id: 'file', type: 'file', accept: 'image/*', hidden: true, onchange: onFile }),
         h('div', { id: 'pill' },
-          h('textarea', { id: 'inp', rows: 1, placeholder: 'Сообщение', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
+          mkInp({ onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
           h('button', { id: 'emo', title: 'Смайлики', onclick: toggleEmoji }, '☺'),
           h('button', { id: 'vcam', title: 'Видеосообщение', onclick: vidStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 6h10a2 2 0 0 1 2 2v1.5l4-2.6c.7-.5 1.6 0 1.6.9v8.4c0 .9-.9 1.4-1.6.9l-4-2.6V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>' })),
         h('button', { id: 'mic', title: 'Записать голосовое', onclick: recStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>' }),
