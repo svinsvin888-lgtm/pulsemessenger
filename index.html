@@ -594,9 +594,10 @@ function drawMsgs(keep) {
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
     const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (m.pending ? ' …' : mine && !peer.isChat ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
-    const big = !m.image_url && !m.audio_url && !quote ? emojiOnly(m.body) : null;
+    const fw = m.fwd_from ? h('div', { class: 'rq' }, h('b', {}, '↪ Переслано от'), h('span', {}, m.fwd_from)) : '';
+    const big = !m.image_url && !m.audio_url && !quote && !fw ? emojiOnly(m.body) : null;
     const stk = m.sticker && /^https:\/\//.test(m.sticker) ? m.sticker : null;
-    out.push(h('div', { class: 'm ' + (big || stk ? 'big ' : '') + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', stk ? stickerEl(stk) : big ? bigEmoji(big) : m.body && !m.audio_url && !m.sticker ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta), rxEl(m)));
+    out.push(h('div', { class: 'm ' + (big || stk ? 'big ' : '') + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, fw, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', stk ? stickerEl(stk) : big ? bigEmoji(big) : m.body && !m.audio_url && !m.sticker ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta), rxEl(m)));
   });
   b.replaceChildren(...out);
   if (keep) b.scrollTop = st;
@@ -611,6 +612,7 @@ function msgMenu(m) {
   const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu' },
     m.pending ? '' : h('div', { class: 'rpick' }, ...REACT_SET.map(e => h('button', { onclick: () => { close(); react(m, e); } }, e))),
     $('#form').hidden ? '' : item('Ответить', () => setBar('reply', m)),
+    m.pending ? '' : item('Переслать', () => fwdMenu(m)),
     m.sticker ? item('Добавить в мои стикеры', () => saveStk(m.sticker)) : '',
     m.body && !m.sticker && !m.audio_url ? item('Копировать', () => navigator.clipboard && navigator.clipboard.writeText(m.body)) : '',
     mine && m.body && !m.audio_url && !m.sticker ? item('Изменить', () => setBar('edit', m)) : '',
@@ -630,6 +632,36 @@ function clearBar() {
   replyTo = editing = null;
   const b = $('#bar'); if (b) b.hidden = true;
 }
+/* ---------- пересылка ---------- */
+function fwdTargets() {
+  const t = [myProfile];
+  [...chats.keys()].forEach(id => { const p = profiles.get(id); if (p && id !== me.id) t.push(p); });
+  return t.filter(p => { if (!p.isChat) return true; const r = roles.get(p.cid); return r === 'owner' || r === 'admin' || (r && p.kind === 'group'); });
+}
+function fwdMenu(m) {
+  const close = () => ov.remove();
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu', style: 'max-height:80%;overflow:auto' },
+    h('b', { style: 'padding:4px 8px' }, 'Переслать в…'),
+    ...fwdTargets().map(p => h('button', { class: 'mi', style: 'display:flex;gap:10px;align-items:center', onclick: () => { close(); forwardMsg(m, p); } },
+      av(p, 32, p.id === me.id), h('span', { class: 'nm' }, (p.isChat ? (p.kind === 'channel' ? '📢 ' : '👥 ') : '') + title(p))))));
+  document.body.append(ov);
+}
+async function forwardMsg(m, target) {
+  const nm = u => u ? (u.display_name || u.username) : 'неизвестно';
+  const from = m.fwd_from || (peer && peer.isChat && peer.kind === 'channel' ? title(peer) : nm(m.sender === me.id ? myProfile : profiles.get(m.sender)));
+  const row = { sender: me.id, body: m.body || '', fwd_from: from };
+  if (m.image_url) row.image_url = m.image_url;
+  if (m.sticker) row.sticker = m.sticker;
+  if (m.audio_url) row.audio_url = m.audio_url;
+  if (target.isChat) row.chat_id = target.cid; else row.receiver = target.id;
+  const { data, error } = await sb.from(target.isChat ? 'chat_messages' : 'messages').insert(row).select().single();
+  if (error) return alert(/fwd_from/.test(error.message) ? 'Сначала выполните migration.sql в Supabase → SQL Editor' : 'Не переслано: ' + error.message);
+  chats.set(target.id, { last: data, unread: 0 });
+  if (peer && peer.id === target.id) { msgs.push(data); animId = data.id; drawMsgs(); }
+  renderList();
+  if (target.id !== me.id) pushSend({ kind: target.isChat ? 'chat' : 'dm', id: data.id });
+}
+/* ---------- /пересылка ---------- */
 const resetInput = () => { const i = $('#inp'); i.value = ''; i.style.height = ''; if (peer) drafts.delete(peer.id); syncMic(); };
 async function sendMsg(body, image_url = null, extra = {}) {
   const rt = replyTo ? replyTo.id : null, target = peer;
