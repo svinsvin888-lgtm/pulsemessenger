@@ -269,6 +269,12 @@ body.srch #nav{display:none}
 .pgrid button:active{background:#fff;color:#050505}
 .pinov.shake .pdots{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.tabs.sm{margin-top:-2px}
+.tabs.sm button{padding:7px;font-size:13px}
+.btn.alt{background:var(--hover);border:1px solid var(--line);color:var(--text);box-shadow:none;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn.alt:hover{background:#ffffff14;transform:none;box-shadow:none}
+.or{text-align:center;color:var(--muted);font-size:13px;margin:2px 0}
+.gg{width:22px;height:22px;border-radius:50%;background:#fff;color:#4285f4;font-weight:800;display:inline-grid;place-items:center;font-size:14px}
 </style>
 </head>
 <body>
@@ -285,7 +291,7 @@ body.srch #nav{display:none}
 // ВСТАВЬТЕ СВОИ ДАННЫЕ: Supabase → Project Settings → API
 const SUPABASE_URL = 'https://bnixxvtbfakvxagmtigp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_FeG2MAeseyKJhXNqFueTtA_ANucvVg1';
-const VAPID_PUBLIC = ''; // публичный VAPID-ключ для push-уведомлений (см. инструкцию)
+const VAPID_PUBLIC = 'BHvGRk6gT9CyNy23eAlol_Vc6Hpqnq1mcIFn2wPoWagEcpTG26gsEI4qnYh7PipEZOxJPwFUXuWSUJnPaAVsHcM'; // публичный VAPID-ключ для push-уведомлений (см. инструкцию)
 
 const errs = [];
 function fatal(m) {
@@ -296,8 +302,21 @@ function fatal(m) {
 }
 window.addEventListener('error', e => fatal(e.message));
 let sb;
+let lastAuthErr = '', authNote = '', manualOut = false;
+const authFetch = async (url, opts) => {
+  const r = await fetch(url, opts);
+  try { if (String(url).includes('/auth/v1/token') && !r.ok) lastAuthErr = (await r.clone().text()).slice(0, 220); } catch (_) {}
+  return r;
+};
+const logout = () => { manualOut = true; return sb.auth.signOut(); };
 if (SUPABASE_URL.startsWith('ВСТАВЬТЕ') || SUPABASE_KEY.startsWith('ВСТАВЬТЕ')) fatal('в начале index.html не вставлены SUPABASE_URL и SUPABASE_KEY');
-else try { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { fatal(e.message); }
+else try {
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    realtime: { params: { eventsPerSecond: 40 } },
+    global: { fetch: authFetch },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+} catch (e) { fatal(e.message); }
 const $ = s => document.querySelector(s);
 function h(t, p = {}, ...c) {
   const e = document.createElement(t);
@@ -362,42 +381,117 @@ const typing = {}, drafts = new Map();
 const chats = new Map(), profiles = new Map(), roles = new Map();
 
 /* ---------- вход, регистрация, код ---------- */
-function authScreen(step = 'login', email = '') {
+let unPrompted = false;
+async function googleLogin() {
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname.replace(/index\.html$/, '') } });
+  if (error) alert('Google: ' + error.message);
+}
+function normPhone(v) {
+  let s = String(v).replace(/[\s\-()]/g, '');
+  if (/^8\d{10}$/.test(s)) s = '+7' + s.slice(1);
+  else if (/^7\d{10}$/.test(s)) s = '+' + s;
+  return /^\+\d{10,15}$/.test(s) ? s : '';
+}
+function smsErr(e) {
+  const m = e.message || '';
+  if (/seconds|rate/i.test(m)) return 'Подождите минуту и попробуйте снова';
+  if (/provider|sms|twilio|not enabled|unsupported|phone/i.test(m)) return 'Вход по номеру не настроен: в Supabase включите Phone и подключите SMS-провайдера (' + m + ')';
+  return m;
+}
+let authMethod = 'email', tgPoll = 0;
+const SMS_ENABLED = false; // true, если в Supabase подключён платный SMS-провайдер: тогда «По номеру» работает по SMS
+async function tgLogin(err, box) {
+  clearInterval(tgPoll); err.textContent = '';
+  const { data, error } = await sb.functions.invoke('tg', { body: { action: 'start' } });
+  if (error || !data || !data.url) return err.textContent = 'Не удалось начать вход: ' + (error ? error.message : 'пустой ответ');
+  box.replaceChildren(
+    h('a', { href: data.url, target: '_blank', rel: 'noopener', class: 'btn', style: 'display:block;text-align:center;text-decoration:none;margin-bottom:8px' }, 'Открыть Telegram'),
+    h('p', { class: 'mut' }, 'Нажмите Start, затем «Поделиться номером» и вернитесь сюда. Вход произойдёт сам.'));
+  const t0 = Date.now(), token = data.token;
+  tgPoll = setInterval(async () => {
+    if (me || Date.now() - t0 > 600e3) { clearInterval(tgPoll); if (!me) err.textContent = 'Время вышло, начните заново.'; return; }
+    const { data: r } = await sb.functions.invoke('tg', { body: { action: 'poll', token } });
+    if (!r) return;
+    if (r.status === 'ok') {
+      clearInterval(tgPoll);
+      const { error: e2 } = await sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' });
+      if (e2) err.textContent = 'Не удалось войти: ' + e2.message;
+    } else if (r.status === 'expired' || r.status === 'error') {
+      clearInterval(tgPoll); err.textContent = r.status === 'error' ? 'Ошибка: ' + r.error : 'Время вышло, начните заново.';
+    }
+  }, 2000);
+}
+function authScreen(step = 'login', ident = '') {
+  clearInterval(tgPoll);
   const root = $('#root'); root.replaceChildren();
-  const err = h('div', { class: 'err' });
+  const err = h('div', { class: 'err' }, authNote); authNote = '';
   const inp = (ph, type = 'text') => h('input', { placeholder: ph, type, autocomplete: 'off' });
   const wrap = (...c) => root.append(h('div', { class: 'auth' }, h('div', { class: 'card' }, ...c)));
   if (SUPABASE_URL.startsWith('ВСТАВЬТЕ')) return wrap(h('h2', {}, 'Нужна настройка'), h('p', {}, 'Откройте index.html и вставьте SUPABASE_URL и SUPABASE_KEY.'));
+  const byPhone = authMethod === 'phone';
 
+  /* шаг 2: код из письма или из SMS */
   if (step === 'code') {
-    const code = inp('Код из письма'); code.inputMode = 'numeric'; code.maxLength = 8;
-    return wrap(h('h2', {}, 'Подтвердите почту'), h('p', { class: 'mut' }, 'Мы отправили код на ' + email), code, err,
+    const code = inp(byPhone ? 'Код из SMS' : 'Код из письма'); code.inputMode = 'numeric'; code.maxLength = 8;
+    return wrap(h('h2', {}, byPhone ? 'Подтвердите номер' : 'Подтвердите почту'),
+      h('p', { class: 'mut' }, (byPhone ? 'Мы отправили SMS на ' : 'Мы отправили письмо на ') + ident), code, err,
       h('button', { class: 'btn', onclick: async () => {
-        const { error } = await sb.auth.verifyOtp({ email, token: code.value.trim(), type: 'signup' });
+        const token = code.value.trim();
+        const { error } = byPhone ? await sb.auth.verifyOtp({ phone: ident, token, type: 'sms' }) : await sb.auth.verifyOtp({ email: ident, token, type: 'signup' });
         if (error) err.textContent = 'Неверный или просроченный код';
       } }, 'Подтвердить'),
       h('button', { class: 'lnk', onclick: async () => {
-        const { error } = await sb.auth.resend({ type: 'signup', email });
-        err.textContent = error ? error.message : 'Новый код отправлен';
+        const { error } = byPhone ? await sb.auth.resend({ type: 'sms', phone: ident }) : await sb.auth.resend({ type: 'signup', email: ident });
+        err.textContent = error ? (byPhone ? smsErr(error) : error.message) : 'Новый код отправлен';
       } }, 'Отправить код ещё раз'),
       h('button', { class: 'lnk', onclick: () => authScreen('login') }, 'Назад'));
   }
 
+  /* номер через Telegram-бота: бесплатно, без SMS */
+  if (byPhone && !SMS_ENABLED) {
+    const box = h('div', { class: 'mut ctr' }, 'Номер подтверждается в Telegram бесплатно, без SMS.');
+    return wrap(h('h2', { class: 'logo' }, 'PULSE MESSENGER'), ny() ? h('div', { class: 'ny' }, ny()) : '',
+      h('div', { class: 'tabs sm' },
+        h('button', { onclick: () => { authMethod = 'email'; authScreen(step); } }, 'По почте'),
+        h('button', { class: 'act' }, 'По номеру')),
+      box, err,
+      h('button', { class: 'btn', onclick: () => tgLogin(err, box) }, 'Войти через Telegram'),
+      h('div', { class: 'or' }, 'или'),
+      h('button', { class: 'btn alt', onclick: googleLogin }, h('span', { class: 'gg' }, 'G'), 'Продолжить с Google'));
+  }
+
+  /* шаг 1: вход или регистрация, способ на выбор */
   const reg = step === 'reg';
-  const em = inp('Почта', 'email'), un = inp('Юзернейм (латиницей)'), pw = inp('Пароль (от 6 символов)', 'password');
+  const idf = byPhone ? inp('Номер, например +79991234567', 'tel') : inp('Почта', 'email'); if (byPhone) idf.inputMode = 'tel';
+  const un = inp('Юзернейм (латиницей)'), pw = inp('Пароль (от 6 символов)', 'password');
   wrap(h('h2', { class: 'logo' }, 'PULSE MESSENGER'), ny() ? h('div', { class: 'ny' }, ny()) : '',
     h('div', { class: 'tabs' },
       h('button', { class: reg ? '' : 'act', onclick: () => authScreen('login') }, 'Вход'),
       h('button', { class: reg ? 'act' : '', onclick: () => authScreen('reg') }, 'Регистрация')),
-    em, reg ? un : '', pw, err,
+    h('div', { class: 'tabs sm' },
+      h('button', { class: byPhone ? '' : 'act', onclick: () => { authMethod = 'email'; authScreen(step); } }, 'По почте'),
+      h('button', { class: byPhone ? 'act' : '', onclick: () => { authMethod = 'phone'; authScreen(step); } }, 'По номеру')),
+    idf, reg ? un : '', pw, err,
     h('button', { class: 'btn', onclick: async () => {
       err.textContent = '';
-      const email = em.value.trim(), pass = pw.value;
+      const pass = pw.value; let cred, id;
+      if (byPhone) {
+        id = normPhone(idf.value);
+        if (!id) return err.textContent = 'Введите номер в международном формате, например +79991234567';
+        cred = { phone: id };
+      } else {
+        id = idf.value.trim();
+        if (!id) return err.textContent = 'Введите почту';
+        cred = { email: id };
+      }
       if (!reg) {
-        const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+        const { error } = await sb.auth.signInWithPassword({ ...cred, password: pass });
         if (error) {
-          if (/confirm/i.test(error.message)) { await sb.auth.resend({ type: 'signup', email }); return authScreen('code', email); }
-          err.textContent = 'Неверная почта или пароль';
+          if (/confirm/i.test(error.message)) {
+            await (byPhone ? sb.auth.resend({ type: 'sms', phone: id }) : sb.auth.resend({ type: 'signup', email: id }));
+            return authScreen('code', id);
+          }
+          err.textContent = byPhone ? 'Неверный номер или пароль' : 'Неверная почта или пароль';
         }
         return;
       }
@@ -406,10 +500,12 @@ function authScreen(step = 'login', email = '') {
       if (pass.length < 6) return err.textContent = 'Пароль должен быть не короче 6 символов';
       const { data: free } = await sb.rpc('username_free', { u });
       if (!free) return err.textContent = 'Этот юзернейм уже занят';
-      const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { username: u } } });
-      if (error) return err.textContent = error.message;
-      authScreen('code', email);
-    } }, reg ? 'Создать аккаунт' : 'Войти'));
+      const { error } = await sb.auth.signUp({ ...cred, password: pass, options: { data: { username: u } } });
+      if (error) return err.textContent = byPhone ? smsErr(error) : error.message;
+      authScreen('code', id);
+    } }, reg ? 'Создать аккаунт' : 'Войти'),
+    h('div', { class: 'or' }, 'или'),
+    h('button', { class: 'btn alt', onclick: googleLogin }, h('span', { class: 'gg' }, 'G'), 'Продолжить с Google'));
 }
 
 /* ---------- данные ---------- */
@@ -418,10 +514,11 @@ async function boot(user) {
   { const pp = pinGet(); if (pp && pp.uid && pp.uid !== user.id) { pinDrop(); if (lockRef.done) lockRef.done(null); } }
   let { data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   if (!data) { await sb.rpc('ensure_profile'); ({ data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()); }
-  if (!data) { fatal('не найден профиль аккаунта' + (perr ? ' (' + perr.message + ')' : '') + '. Выполните SQL из инструкции Claude.'); await sb.auth.signOut(); return; }
+  if (!data) { fatal('не найден профиль аккаунта' + (perr ? ' (' + perr.message + ')' : '') + '. Выполните SQL из инструкции Claude.'); manualOut = true; await sb.auth.signOut(); return; }
   myProfile = data; profiles.set(me.id, data);
   await loadChats();
   renderApp();
+  if (!unPrompted && /^user_[0-9a-f]{8}$/.test(myProfile.username)) { unPrompted = true; setTimeout(() => { alert('Придумайте юзернейм: по нему вас смогут найти друзья.'); profileModal(myProfile); }, 700); }
   const pg = (event, filter) => ({ event, schema: 'public', table: 'messages', ...(filter ? { filter } : {}) });
   sb.channel('inbox-' + me.id)
     .on('postgres_changes', pg('INSERT', 'receiver=eq.' + me.id), p => incoming(p.new))
@@ -814,7 +911,7 @@ function profileModal(p) {
         const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
         if (error) throw error;
         myProfile = data; profiles.set(me.id, data); renderTabs(); renderList();
-      }), h('p', { class: 'mut ctr' }, me.email + ' · ID ' + p.num_id),
+      }), h('p', { class: 'mut ctr' }, (me.email || (me.phone ? '+' + me.phone : '')) + ' · ID ' + p.num_id),
       h('label', {}, 'Имя'), dn, h('label', {}, 'Юзернейм'), un, h('label', {}, 'О себе'), bio, err,
       h('button', { class: 'btn', onclick: async () => {
         const u = un.value.trim().toLowerCase().replace(/^@/, '');
@@ -824,7 +921,7 @@ function profileModal(p) {
         myProfile = data; profiles.set(me.id, data);
         renderTabs(); renderList(); close();
       } }, 'Сохранить'),
-      h('button', { class: 'lnk', onclick: () => sb.auth.signOut() }, 'Выйти из аккаунта')];
+      h('button', { class: 'lnk', onclick: () => logout() }, 'Выйти из аккаунта')];
   } else {
     body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.display_name || p.username),
       h('p', { class: 'mut ctr' }, '@' + p.username + ' · ID ' + p.num_id), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
@@ -1010,7 +1107,7 @@ function settingsView(l) {
       item('👥 Создать группу', () => createChatModal('group')),
       item(pushOn ? '🔔 Уведомления включены' : '🔕 Включить уведомления', pushOn ? disablePush : enablePush),
       item(pinGet() ? '🔒 PIN-код включён' : '🔓 Включить вход по PIN-коду', pinMenu),
-      item('Выйти из аккаунта', () => sb.auth.signOut(), true)));
+      item('Выйти из аккаунта', () => logout(), true)));
 }
 
 /* ---------- анимированные эмодзи ---------- */
@@ -1148,7 +1245,7 @@ const STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'];
 // TURN нужен, чтобы звонки соединялись через мобильный интернет. Вариант 1 (проще всего): бесплатный аккаунт на metered.ca →
 // впишите имя приложения (часть адреса до .metered.live) и API-ключ. Вариант 2: свой сервер в TURN_STATIC.
 const METERED_APP = '', METERED_KEY = '';
-const TURN_STATIC = []; // например: [{ urls: 'turn:host:3478', username: 'логин', credential: 'пароль' }]
+const TURN_STATIC = [{ urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'], username: '0df430901e92fc2b0ac8fa84', credential: 'Uutwl9SbcbIGkH34' }]; // например: [{ urls: 'turn:host:3478', username: 'логин', credential: 'пароль' }]
 let iceCache = null;
 async function getIce() {
   if (iceCache && Date.now() - iceCache.t < 3600e3) return iceCache.v;
@@ -1698,7 +1795,7 @@ function pinPad(o) {
 async function lockApp() {
   if (lockRef.done || !pinGet()) return;
   lockRef.done = () => {};
-  await pinPad({ title: 'PULSE', sub: 'Введите PIN-код', cancel: false, check: pinCheck, ref: lockRef, forgot: () => { pinDrop(); if (sb) sb.auth.signOut(); } });
+  await pinPad({ title: 'PULSE', sub: 'Введите PIN-код', cancel: false, check: pinCheck, ref: lockRef, forgot: () => { pinDrop(); if (sb) logout(); } });
   lockRef.done = null;
 }
 async function pinCreate() {
@@ -1726,6 +1823,8 @@ if (sb) sb.auth.onAuthStateChange((ev, s) => {
   if (s && s.user) {
     if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
   } else {
+    if (ev === 'SIGNED_OUT' && !manualOut && booted) authNote = 'Сессию завершили, войдите снова. Причина: ' + (lastAuthErr || 'неизвестна');
+    manualOut = false;
     if (ev === 'SIGNED_OUT') pinDrop();
     if (lockRef.done) lockRef.done(null);
     endCall('missed'); booted = null; tab = 'chats'; tabSig = ''; me = peer = null; found = null; chats.clear(); profiles.clear();
