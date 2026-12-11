@@ -183,6 +183,27 @@ body.srch #nav{display:none}
 .rhint{flex:1;color:var(--muted);font-size:14px}
 #rcan{width:42px;height:42px;border-radius:50%;color:#ff6b7a;display:grid;place-items:center}
 #rsend{width:42px;height:42px;border-radius:50%;background:#fff;color:#050505;font-size:17px;flex:none}
+/* видеосообщения */
+.m.vid,.m.in.vid,.m.out.vid{background:none!important;border:0!important;box-shadow:none!important;padding:2px 2px 0}
+.m.vid small{color:var(--muted)!important}
+.vc{position:relative;width:min(62vw,236px);aspect-ratio:1;border-radius:50%;padding:3px;background:conic-gradient(#fff calc(var(--p,0)*1%),#ffffff2e 0);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vc video{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#111;display:block;transform:translateZ(0)}
+.vc .vpl{position:absolute;inset:3px;border-radius:50%;display:grid;place-items:center;background:#0000002e;color:#fff;pointer-events:none;transition:opacity .2s}
+.vc .vpl svg{width:44px;height:44px;fill:currentColor;filter:drop-shadow(0 2px 6px #0008)}
+.vc.play .vpl{opacity:0}
+.vc .vdu{position:absolute;left:12px;bottom:12px;background:#000a;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+#vcam{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;background:#1a1a1a;border:1px solid #2c2c2c;touch-action:manipulation}
+#form.has #vcam{display:none}
+#vrec{position:fixed;inset:0;z-index:30;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:16px;animation:fade .2s ease}
+#vrec .vcc{position:relative;width:min(80vw,340px);aspect-ratio:1;border-radius:50%;padding:4px;background:conic-gradient(#ff4d5e calc(var(--p,0)*1%),#ffffff2e 0)}
+#vrec video{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#111;display:block}
+#vrec video.mir{transform:scaleX(-1)}
+#vrec .vt2{display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
+#vrec .vbt{display:flex;align-items:center;gap:26px}
+#vrec .vbt button{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#ffffff22;color:#fff;font-size:20px}
+#vrec .vbt button.go{width:68px;height:68px;background:#fff;color:#050505;font-size:24px}
+#vrec .vbt button.rd{width:68px;height:68px;background:#ff4d5e;color:#fff}
+#vrec .vh{color:#ffffffaa;font-size:13px;text-align:center}
 .vm{display:flex;align-items:center;gap:10px;min-width:210px;max-width:100%}
 .vp{width:38px;height:38px;border-radius:50%;background:#fff;color:#000;flex:none;display:grid;place-items:center}
 .vp svg{width:20px;height:20px;fill:currentColor}
@@ -621,7 +642,7 @@ function renderApp() {
       h('nav', { id: 'nav' })),
     h('section', { id: 'main' },
       h('div', { id: 'head', hidden: true },
-        h('button', { id: 'back', innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', onclick: () => { recStop(false); document.body.classList.remove('chat'); peer = null; renderList(); } }),
+        h('button', { id: 'back', innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', onclick: () => { recStop(false); vidClose(); document.body.classList.remove('chat'); peer = null; renderList(); } }),
         h('div', { id: 'hinfo', onclick: () => peer && profileModal(peer) }, h('div', { class: 'nm', id: 'hnm' }), h('div', { id: 'hsub' })),
         h('div', { id: 'hav', onclick: () => peer && profileModal(peer) })),
       h('div', { id: 'msgs' }, h('div', { id: 'empty' }, 'Выберите чат' + (ny() ? ' · ' + ny() : ''))),
@@ -632,6 +653,7 @@ function renderApp() {
         h('textarea', { id: 'inp', rows: 1, placeholder: 'Написать сообщение…', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
         h('button', { id: 'emo', title: 'Смайлики', onclick: toggleEmoji }, '☺'),
         h('button', { id: 'mic', title: 'Записать голосовое', onclick: recStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>' }),
+        h('button', { id: 'vcam', title: 'Видеосообщение', onclick: vidStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 6h10a2 2 0 0 1 2 2v1.5l4-2.6c.7-.5 1.6 0 1.6.9v8.4c0 .9-.9 1.4-1.6.9l-4-2.6V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>' }),
         h('button', { id: 'send', onmousedown: e => e.preventDefault(), onclick: send }, '➤'),
         h('div', { id: 'rec' },
           h('button', { id: 'rcan', title: 'Отменить', onclick: () => recStop(false), innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-1 12H7L6 9z"/></svg>' }),
@@ -727,9 +749,9 @@ function drawMsgs(keep) {
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
     const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (m.pending ? ' …' : mine && !peer.isChat ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
     const fw = m.fwd_from ? h('div', { class: 'rq' }, h('b', {}, '↪ Переслано от'), h('span', {}, m.fwd_from)) : '';
-    const big = !m.image_url && !m.audio_url && !quote && !fw ? emojiOnly(m.body) : null;
+    const big = !m.image_url && !m.audio_url && !m.video_url && !quote && !fw ? emojiOnly(m.body) : null;
     const stk = m.sticker && /^https:\/\//.test(m.sticker) ? m.sticker : null;
-    out.push(h('div', { class: 'm ' + (big || stk ? 'big ' : '') + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, fw, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', stk ? stickerEl(stk) : big ? bigEmoji(big) : m.body && !m.audio_url && !m.sticker ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta), rxEl(m)));
+    out.push(h('div', { class: 'm ' + (big || stk ? 'big ' : '') + (m.video_url ? 'vid ' : '') + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, fw, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', m.video_url && /^https:\/\//.test(m.video_url) ? videoEl(m) : '', stk ? stickerEl(stk) : big ? bigEmoji(big) : m.body && !m.audio_url && !m.video_url && !m.sticker ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta), rxEl(m)));
   });
   b.replaceChildren(...out);
   if (keep) b.scrollTop = st;
@@ -746,8 +768,8 @@ function msgMenu(m) {
     $('#form').hidden ? '' : item('Ответить', () => setBar('reply', m)),
     m.pending ? '' : item('Переслать', () => fwdMenu(m)),
     m.sticker ? item('Добавить в мои стикеры', () => saveStk(m.sticker)) : '',
-    m.body && !m.sticker && !m.audio_url ? item('Копировать', () => navigator.clipboard && navigator.clipboard.writeText(m.body)) : '',
-    mine && m.body && !m.audio_url && !m.sticker ? item('Изменить', () => setBar('edit', m)) : '',
+    m.body && !m.sticker && !m.audio_url && !m.video_url ? item('Копировать', () => navigator.clipboard && navigator.clipboard.writeText(m.body)) : '',
+    mine && m.body && !m.audio_url && !m.video_url && !m.sticker ? item('Изменить', () => setBar('edit', m)) : '',
     (mine || adm) ? item('Удалить', () => { if (confirm('Удалить сообщение у всех?')) delMsg(m); }, true) : ''));
   document.body.append(ov);
 }
@@ -785,6 +807,7 @@ async function forwardMsg(m, target) {
   if (m.image_url) row.image_url = m.image_url;
   if (m.sticker) row.sticker = m.sticker;
   if (m.audio_url) row.audio_url = m.audio_url;
+  if (m.video_url) { row.video_url = m.video_url; row.video_dur = m.video_dur || null; }
   if (target.isChat) row.chat_id = target.cid; else row.receiver = target.id;
   const { data, error } = await sb.from(target.isChat ? 'chat_messages' : 'messages').insert(row).select().single();
   if (error) return alert(/fwd_from/.test(error.message) ? 'Сначала выполните migration.sql в Supabase → SQL Editor' : 'Не переслано: ' + error.message);
@@ -1237,6 +1260,101 @@ function voiceEl(m) {
   } }, ...bars);
   return h('div', { class: 'vm' }, btn, wv, time);
 }
+
+/* ---------- видеосообщения (кружки) ---------- */
+const VID_BUCKET = 'videos', VID_MAX = 60; // бакет Storage и макс. длина, сек
+let vrec = null, vplay = null;
+function vidClose() {
+  const r = vrec; vrec = null;
+  if (r) { clearInterval(r.iv); try { if (r.mr && r.mr.state !== 'inactive') { r.mr.ondataavailable = null; r.mr.onstop = null; r.mr.stop(); } } catch (e) {} r.stream.getTracks().forEach(t => t.stop()); }
+  const o = $('#vrec'); if (o) o.remove();
+}
+async function vidStart() {
+  if (!peer || vrec || rec) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) return alert('Запись видео не поддерживается в этом браузере');
+  vrec = { busy: true, facing: 'user' };
+  const ok = await vidCam();
+  if (!ok) return;
+  const vd = h('video', { autoplay: true, muted: true, playsinline: true, class: 'mir' }); vd.muted = true;
+  const tm = h('span', { id: 'vtime' }, '0:' + String(VID_MAX).padStart(2, '0'));
+  const ring = h('div', { class: 'vcc' }, vd);
+  const bt = h('button', { class: 'rd', title: 'Начать запись', onclick: () => (vrec && vrec.mr ? vidStop(true) : vidRec()) }, '●');
+  const flip = h('button', { title: 'Сменить камеру', onclick: async () => { if (!vrec || vrec.mr) return; vrec.facing = vrec.facing === 'user' ? 'environment' : 'user'; vrec.stream.getTracks().forEach(t => t.stop()); const ok2 = await vidCam(); if (ok2) vidAttach(); else { const o = $('#vrec'); if (o) o.remove(); } } }, '⟳');
+  const ov = h('div', { id: 'vrec' }, ring, h('div', { class: 'vt2' }, h('span', { class: 'rdot', hidden: true, id: 'vdot' }), tm),
+    h('div', { class: 'vbt' }, h('button', { title: 'Отмена', onclick: vidClose }, '✕'), bt, flip),
+    h('div', { class: 'vh' }, 'Нажмите ●, чтобы записать кружок (до ' + VID_MAX + ' сек)'));
+  document.body.append(ov);
+  vrec.vd = vd; vrec.ring = ring; vrec.bt = bt; vrec.tm = tm; vrec.target = peer; vrec.busy = false;
+  vidAttach();
+}
+async function vidCam() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: vrec.facing, width: { ideal: 480 }, height: { ideal: 480 }, aspectRatio: 1 } });
+    if (!vrec) { stream.getTracks().forEach(t => t.stop()); return false; }
+    vrec.stream = stream; return true;
+  } catch (e) { vrec = null; alert('Нет доступа к камере или микрофону. Разрешите их в настройках браузера и попробуйте снова.'); return false; }
+}
+function vidAttach() {
+  const v = vrec.vd; v.srcObject = vrec.stream; v.classList.toggle('mir', vrec.facing === 'user'); v.play().catch(() => {});
+}
+function vidRec() {
+  const r = vrec; if (!r || r.mr) return;
+  const mt = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  let mr;
+  try { mr = new MediaRecorder(r.stream, mt ? { mimeType: mt, videoBitsPerSecond: 900000, audioBitsPerSecond: 64000 } : undefined); }
+  catch (e) { vidClose(); return alert('Не удалось начать запись'); }
+  r.chunks = []; r.mt = mr.mimeType || mt || 'video/webm'; r.mr = mr;
+  mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  r.t0 = Date.now();
+  r.iv = setInterval(() => {
+    const sec = (Date.now() - r.t0) / 1000;
+    r.tm.textContent = fmtDur(sec); r.ring.style.setProperty('--p', Math.min(100, sec / VID_MAX * 100));
+    if (sec >= VID_MAX) vidStop(true);
+  }, 100);
+  $('#vdot').hidden = false; r.bt.className = 'go'; r.bt.textContent = '➤'; r.bt.title = 'Отправить';
+  const h2 = $('#vrec .vh'); if (h2) h2.textContent = 'Идёт запись… нажмите ➤, чтобы отправить';
+  mr.start(250);
+}
+async function vidStop(send) {
+  const r = vrec; if (!r || !r.mr) return; vrec = null; clearInterval(r.iv);
+  const ms = Date.now() - r.t0, target = r.target;
+  const stopped = new Promise(res => { r.mr.onstop = res; });
+  try { if (r.mr.state !== 'inactive') r.mr.stop(); else r.mr.onstop(); } catch (e) {}
+  await stopped;
+  r.stream.getTracks().forEach(t => t.stop());
+  const o = $('#vrec');
+  if (!send || ms < 700 || peer !== target || !r.chunks.length) { if (o) o.remove(); return; }
+  if (o) { o.querySelector('.vh').textContent = 'Отправка…'; o.querySelector('.vbt').hidden = true; }
+  try {
+    const blob = new Blob(r.chunks, { type: r.mt.split(';')[0] });
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const path = me.id + '/' + crypto.randomUUID() + '.' + ext;
+    const { error } = await sb.storage.from(VID_BUCKET).upload(path, blob, { contentType: blob.type });
+    if (error) throw error;
+    const url = sb.storage.from(VID_BUCKET).getPublicUrl(path).data.publicUrl;
+    if (o) o.remove();
+    await sendMsg('🎥 Видеосообщение', null, { video_url: url, video_dur: Math.max(1, Math.round(ms / 1000)) });
+  } catch (e) { if (o) o.remove(); alert('Не удалось отправить видео: ' + e.message + (/bucket|not found/i.test(e.message) ? ' (проверьте, что бакет «' + VID_BUCKET + '» создан в Supabase Storage)' : '')); }
+}
+function videoEl(m) {
+  const dur = m.video_dur || 0;
+  const v = h('video', { src: m.video_url, preload: 'metadata', playsinline: true, loop: false });
+  const du = h('span', { class: 'vdu' }, fmtDur(dur));
+  const box = h('div', { class: 'vc' }, v, h('div', { class: 'vpl', innerHTML: PLAY }), du);
+  const stop = () => { box.classList.remove('play'); box.style.setProperty('--p', 0); du.textContent = fmtDur(dur); };
+  v.ontimeupdate = () => { const d = v.duration || dur || 1; box.style.setProperty('--p', v.currentTime / d * 100); du.textContent = fmtDur(v.currentTime); };
+  v.onplay = () => box.classList.add('play'); v.onpause = () => { if (!v.ended) box.classList.remove('play'); };
+  v.onended = () => { stop(); v.currentTime = 0; if (vplay === v) vplay = null; };
+  v.onerror = () => { stop(); };
+  box.onclick = e => {
+    e.stopPropagation();
+    if (vplay && vplay !== v) vplay.pause();
+    if (vcur) { vcur.a.pause(); }
+    if (v.paused) { vplay = v; v.play().catch(() => {}); } else v.pause();
+  };
+  return box;
+}
+/* ---------- /видеосообщения ---------- */
 
 /* ---------- звонки (WebRTC) ---------- */
 // Для звонков через мобильный интернет и сложные сети добавьте TURN-сервер, например:
