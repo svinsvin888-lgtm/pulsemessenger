@@ -184,6 +184,12 @@ body.srch #nav{display:none}
 .vw i{width:3px;border-radius:2px;background:currentColor;opacity:.35;flex:none}
 .vw i.on{opacity:1}
 .vt{font-size:12px;min-width:34px;text-align:right;opacity:.75;font-variant-numeric:tabular-nums}
+.m.big,.m.in.big,.m.out.big{background:none!important;border:0!important;box-shadow:none!important;padding:2px 2px 0}
+.m.big small{color:var(--muted)!important}
+.ges{display:flex;gap:4px}
+.ge{position:relative;display:inline-block;text-align:center;flex:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ge img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ge.ok{color:transparent}
 </style>
 </head>
 <body>
@@ -528,7 +534,8 @@ function drawMsgs(keep) {
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
     const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (m.pending ? ' …' : mine && !peer.isChat ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
-    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', m.body && !m.audio_url ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
+    const big = !m.image_url && !m.audio_url && !quote ? emojiOnly(m.body) : null;
+    out.push(h('div', { class: 'm ' + (big ? 'big ' : '') + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', big ? bigEmoji(big) : m.body && !m.audio_url ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
   });
   b.replaceChildren(...out);
   if (keep) b.scrollTop = st;
@@ -869,6 +876,40 @@ function settingsView(l) {
       item('📢 Создать канал', () => createChatModal('channel')),
       item('👥 Создать группу', () => createChatModal('group')),
       item('Выйти из аккаунта', () => sb.auth.signOut(), true)));
+}
+
+/* ---------- анимированные эмодзи ---------- */
+const EM = /(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+function emojiOnly(t) {
+  t = (t || '').trim(); if (!t || t.length > 40) return null;
+  const a = t.match(EM);
+  return a && a.length <= 3 && a.join('') === t.replace(/\s+/g, '') ? a : null;
+}
+const GE_URL = n => 'https://fonts.gstatic.com/s/e/notoemoji/latest/' + n + '/512.webp';
+const GE_STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const geObs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => {
+  const w = en.target; if (!w.isConnected) return geObs.unobserve(w); w.setImg(en.isIntersecting);
+}), { rootMargin: '150px' }) : null;
+function geEl(ch, size) {
+  const cps = [...ch].map(c => c.codePointAt(0).toString(16)), urls = [cps.join('_')];
+  const nf = cps.filter(c => c !== 'fe0f').join('_'); if (nf !== urls[0]) urls.push(nf);
+  const w = h('span', { class: 'ge', style: `width:${size}px;height:${size}px;font-size:${size * 0.78}px;line-height:${size}px` }, ch);
+  let img = null, k = 0;
+  const load = () => {
+    if (img || k >= urls.length) return;
+    const im = h('img', { alt: '', draggable: false, src: GE_URL(urls[k]) }); img = im;
+    im.onload = () => w.classList.add('ok');
+    im.onerror = () => { im.remove(); if (img === im) { img = null; k++; load(); } };
+    w.append(im);
+  };
+  w.setImg = on => { if (on) { if (!GE_STILL) load(); } else if (img) { img.remove(); img = null; w.classList.remove('ok'); } };
+  w.onclick = e => { e.stopPropagation(); if (img) { img.remove(); img = null; load(); } };
+  if (geObs) geObs.observe(w); else w.setImg(true);
+  return w;
+}
+function bigEmoji(list) {
+  const size = list.length === 1 ? 112 : list.length === 2 ? 88 : 72;
+  return h('div', { class: 'ges' }, ...list.map(ch => geEl(ch, size)));
 }
 
 /* ---------- голосовые сообщения ---------- */
