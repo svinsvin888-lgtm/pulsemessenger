@@ -164,6 +164,26 @@ body.srch #nav{display:none}
 #hnm{font-weight:700;font-size:16px;max-width:100%}
 #hsub{font-size:13px}
 #msgs{padding-top:calc(70px + env(safe-area-inset-top,0px))}
+#rec{display:none}
+#form.recording #rec{display:flex;flex:1;align-items:center;gap:12px;min-height:42px}
+#form.recording>:not(#rec){display:none}
+#form:not(.has) #send{display:none}
+#form.has #mic{display:none}
+#mic{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;background:#1a1a1a;border:1px solid #2c2c2c;touch-action:manipulation}
+.rdot{width:10px;height:10px;border-radius:50%;background:#ff4d5e;animation:rp 1s infinite}
+@keyframes rp{50%{opacity:.25}}
+#rtime{font-variant-numeric:tabular-nums;font-weight:700;min-width:44px}
+.rhint{flex:1;color:var(--muted);font-size:14px}
+#rcan{width:42px;height:42px;border-radius:50%;color:#ff6b7a;display:grid;place-items:center}
+#rsend{width:42px;height:42px;border-radius:50%;background:#fff;color:#050505;font-size:17px;flex:none}
+.vm{display:flex;align-items:center;gap:10px;min-width:210px;max-width:100%}
+.vp{width:38px;height:38px;border-radius:50%;background:#fff;color:#000;flex:none;display:grid;place-items:center}
+.vp svg{width:20px;height:20px;fill:currentColor}
+.m.out .vp{background:#0a0a0a;color:#fff}
+.vw{display:flex;align-items:center;gap:2px;flex:1;height:32px;cursor:pointer}
+.vw i{width:3px;border-radius:2px;background:currentColor;opacity:.35;flex:none}
+.vw i.on{opacity:1}
+.vt{font-size:12px;min-width:34px;text-align:right;opacity:.75;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -406,7 +426,7 @@ function renderApp() {
       h('nav', { id: 'nav' })),
     h('section', { id: 'main' },
       h('div', { id: 'head', hidden: true },
-        h('button', { id: 'back', innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', onclick: () => { document.body.classList.remove('chat'); peer = null; renderList(); } }),
+        h('button', { id: 'back', innerHTML: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', onclick: () => { recStop(false); document.body.classList.remove('chat'); peer = null; renderList(); } }),
         h('div', { id: 'hinfo', onclick: () => peer && profileModal(peer) }, h('div', { class: 'nm', id: 'hnm' }), h('div', { id: 'hsub' })),
         h('div', { id: 'hav', onclick: () => peer && profileModal(peer) })),
       h('div', { id: 'msgs' }, h('div', { id: 'empty' }, 'Выберите чат' + (ny() ? ' · ' + ny() : ''))),
@@ -416,7 +436,12 @@ function renderApp() {
         h('input', { id: 'file', type: 'file', accept: 'image/*', hidden: true, onchange: onFile }),
         h('textarea', { id: 'inp', rows: 1, placeholder: 'Написать сообщение…', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !COARSE) { e.preventDefault(); send(); } }, oninput: onInput, onpaste: onPaste }),
         h('button', { id: 'emo', title: 'Смайлики', onclick: toggleEmoji }, '☺'),
-        h('button', { id: 'send', onmousedown: e => e.preventDefault(), onclick: send }, '➤')),
+        h('button', { id: 'mic', title: 'Записать голосовое', onclick: recStart, innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>' }),
+        h('button', { id: 'send', onmousedown: e => e.preventDefault(), onclick: send }, '➤'),
+        h('div', { id: 'rec' },
+          h('button', { id: 'rcan', title: 'Отменить', onclick: () => recStop(false), innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-1 12H7L6 9z"/></svg>' }),
+          h('span', { class: 'rdot' }), h('span', { id: 'rtime' }, '0:00'), h('span', { class: 'rhint' }, 'Идёт запись…'),
+          h('button', { id: 'rsend', title: 'Отправить', onclick: () => recStop(true) }, '➤'))),
       h('button', { id: 'join', class: 'btn', hidden: true, onclick: joinChat }, 'Подписаться'))));
   renderList();
 }
@@ -463,13 +488,14 @@ function renderList() {
   arr.forEach(([id, c]) => l.append(row(profiles.get(id), Date.now() - (typing[id] || 0) < 3000 ? 'печатает…' : (c.last.sender === me.id ? 'Вы: ' : '') + (c.last.body || 'Фото'), fmt(c.last.created_at), c.unread)));
 }
 async function openChat(p) {
+  recStop(false);
   peer = p; found = null; $('#q').value = '';
   const c = chats.get(p.id); if (c) c.unread = 0;
   document.body.classList.add('chat');
   $('#head').hidden = $('#form').hidden = false;
   $('#hnm').textContent = title(p);
   updHead(); clearBar();
-  const di = $('#inp'); di.value = drafts.get(p.id) || ''; di.style.height = 'auto'; di.style.height = di.scrollHeight + 'px';
+  const di = $('#inp'); di.value = drafts.get(p.id) || ''; di.style.height = 'auto'; di.style.height = di.scrollHeight + 'px'; syncMic();
   $('#hav').replaceChildren(av(p, 40, p.id === me.id));
   applyRole();
   const { data } = await (p.isChat ? sb.from('chat_messages').select('*').eq('chat_id', p.cid).order('created_at').limit(200)
@@ -502,7 +528,7 @@ function drawMsgs(keep) {
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
     const meta = (m.edited_at ? 'изм. ' : '') + hm(m.created_at) + (m.pending ? ' …' : mine && !peer.isChat ? (m.read_at && peer.id !== me.id ? ' ✓✓' : ' ✓') : '');
-    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, quote, img, m.body ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
+    out.push(h('div', { class: 'm ' + (mine ? 'out' : 'in') + (cont ? ' cont' : '') + (m.id === animId ? ' new' : ''), onclick: () => m.pending || msgMenu(m) }, sn, quote, img, m.audio_url && /^https:\/\//.test(m.audio_url) ? voiceEl(m) : '', m.body && !m.audio_url ? h('span', {}, linkify(m.body)) : '', h('small', {}, meta)));
   });
   b.replaceChildren(...out);
   if (keep) b.scrollTop = st;
@@ -517,7 +543,7 @@ function msgMenu(m) {
   const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu' },
     $('#form').hidden ? '' : item('Ответить', () => setBar('reply', m)),
     m.body ? item('Копировать', () => navigator.clipboard && navigator.clipboard.writeText(m.body)) : '',
-    mine && m.body ? item('Изменить', () => setBar('edit', m)) : '',
+    mine && m.body && !m.audio_url ? item('Изменить', () => setBar('edit', m)) : '',
     (mine || adm) ? item('Удалить', () => { if (confirm('Удалить сообщение у всех?')) delMsg(m); }, true) : ''));
   document.body.append(ov);
 }
@@ -526,18 +552,18 @@ function setBar(kind, m) {
   const who = m.sender === me.id ? 'вы' : title(profiles.get(m.sender) || peer);
   $('#bar').hidden = false;
   $('#bar').replaceChildren(h('div', { class: 'bq' }, h('b', {}, kind === 'edit' ? 'Редактирование' : 'Ответ: ' + who), h('span', {}, m.body || 'Фото')), h('button', { onclick: clearBar }, '✕'));
-  if (kind === 'edit') { $('#inp').value = m.body; }
+  if (kind === 'edit') { $('#inp').value = m.body; syncMic(); }
   $('#inp').focus();
 }
 function clearBar() {
-  if (editing) $('#inp').value = '';
+  if (editing) { $('#inp').value = ''; syncMic(); }
   replyTo = editing = null;
   const b = $('#bar'); if (b) b.hidden = true;
 }
-const resetInput = () => { const i = $('#inp'); i.value = ''; i.style.height = ''; if (peer) drafts.delete(peer.id); };
-async function sendMsg(body, image_url = null) {
+const resetInput = () => { const i = $('#inp'); i.value = ''; i.style.height = ''; if (peer) drafts.delete(peer.id); syncMic(); };
+async function sendMsg(body, image_url = null, extra = {}) {
   const rt = replyTo ? replyTo.id : null, target = peer;
-  const row = target.isChat ? { chat_id: target.cid, sender: me.id, body, image_url, reply_to: rt } : { sender: me.id, receiver: target.id, body, image_url, reply_to: rt };
+  const row = target.isChat ? { chat_id: target.cid, sender: me.id, body, image_url, reply_to: rt, ...extra } : { sender: me.id, receiver: target.id, body, image_url, reply_to: rt, ...extra };
   const tmp = { ...row, id: 'tmp' + Math.random(), created_at: new Date().toISOString(), pending: true };
   replyTo = null; $('#bar').hidden = true;
   msgs.push(tmp); chats.set(target.id, { last: tmp, unread: 0 }); animId = tmp.id; drawMsgs(); renderList();
@@ -578,7 +604,7 @@ function onPaste(e) {
   if (f) { e.preventDefault(); sendFile(f); }
 }
 function onInput(e) {
-  const t = e.target; grow(t);
+  const t = e.target; grow(t); syncMic();
   if (!peer) return;
   drafts.set(peer.id, t.value);
   if (peer.id !== me.id && !peer.isChat && room && t.value && Date.now() - lastTyping > 2500) {
@@ -845,6 +871,100 @@ function settingsView(l) {
       item('Выйти из аккаунта', () => sb.auth.signOut(), true)));
 }
 
+/* ---------- голосовые сообщения ---------- */
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>';
+const fmtDur = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+function syncMic() {
+  const f = $('#form'), i = $('#inp'); if (!f || !i) return;
+  f.classList.toggle('has', !window.MediaRecorder || !!i.value.trim());
+}
+let rec = null, vcur = null;
+async function recStart() {
+  if (rec || !peer) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) return alert('Запись голоса не поддерживается в этом браузере');
+  const AC = window.AudioContext || window.webkitAudioContext; let ac = null;
+  try { ac = AC ? new AC() : null; } catch (e) {}
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { if (ac) ac.close().catch(() => {}); return alert('Нет доступа к микрофону. Разрешите его в настройках браузера и попробуйте снова.'); }
+  if (rec) { stream.getTracks().forEach(t => t.stop()); return; }
+  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+  let mr;
+  try { mr = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined); }
+  catch (e) { stream.getTracks().forEach(t => t.stop()); return alert('Не удалось начать запись'); }
+  const chunks = [], peaks = []; let an = null, buf = null;
+  try { if (ac) { ac.resume(); an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); buf = new Uint8Array(an.fftSize); } } catch (e) { an = null; }
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    const sec = (Date.now() - t0) / 1000, el = $('#rtime'); if (el) el.textContent = fmtDur(sec);
+    if (an) { an.getByteTimeDomainData(buf); let mx = 0; for (const v of buf) mx = Math.max(mx, Math.abs(v - 128)); peaks.push(mx / 128); }
+    if (sec >= 300) recStop(true);
+  }, 100);
+  rec = { mr, stream, chunks, peaks, t0, iv, ac, mt: mr.mimeType || mt || 'audio/webm', target: peer };
+  $('#rtime').textContent = '0:00'; $('#form').classList.add('recording');
+  mr.start(250);
+}
+async function recStop(send) {
+  const r = rec; if (!r) return; rec = null; clearInterval(r.iv);
+  const ms = Date.now() - r.t0, form = $('#form');
+  const stopped = new Promise(res => { r.mr.onstop = res; });
+  try { if (r.mr.state !== 'inactive') r.mr.stop(); else r.mr.onstop(); } catch (e) {}
+  await stopped;
+  r.stream.getTracks().forEach(t => t.stop()); if (r.ac) r.ac.close().catch(() => {});
+  const done = () => form && form.classList.remove('recording');
+  if (!send || ms < 700 || peer !== r.target || !r.chunks.length) return done();
+  $('#rtime').textContent = 'Отправка…';
+  try {
+    const blob = new Blob(r.chunks, { type: r.mt.split(';')[0] });
+    const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+    const path = me.id + '/' + crypto.randomUUID() + '.' + ext;
+    const { error } = await sb.storage.from('voices').upload(path, blob, { contentType: blob.type });
+    if (error) throw error;
+    const url = sb.storage.from('voices').getPublicUrl(path).data.publicUrl;
+    const mx = Math.max(...r.peaks, 0), N = 32; let wave = '';
+    if (mx > 0.02) for (let i = 0; i < N; i++) {
+      const a = Math.floor(i * r.peaks.length / N), b = Math.max(a + 1, Math.floor((i + 1) * r.peaks.length / N));
+      wave += Math.min(9, Math.round(Math.max(...r.peaks.slice(a, b), 0) / mx * 9));
+    }
+    await sendMsg('🎤 Голосовое сообщение', null, { audio_url: url, audio_dur: Math.max(1, Math.round(ms / 1000)), audio_wave: wave || null });
+  } catch (e) { alert('Не удалось отправить голосовое: ' + e.message); }
+  done();
+}
+function voiceEl(m) {
+  const N = 32, w = String(m.audio_wave || ''), dur = m.audio_dur || 0;
+  const bars = Array.from({ length: N }, (_, i) => {
+    const c = w.length ? parseInt(w[Math.floor(i * w.length / N)], 10) : NaN;
+    return h('i', { style: 'height:' + (4 + (isNaN(c) ? 3 + (i * 7 % 5) : c) * 2.8) + 'px' });
+  });
+  const time = h('span', { class: 'vt' }, fmtDur(dur)), btn = h('button', { class: 'vp', innerHTML: PLAY });
+  const ui = {
+    tick: t => { bars.forEach((b, i) => b.classList.toggle('on', i / N < t / (dur || 1))); time.textContent = fmtDur(t); },
+    state: on => { btn.innerHTML = on ? PAUSE : PLAY; },
+    reset: () => { ui.tick(0); time.textContent = fmtDur(dur); ui.state(false); }
+  };
+  if (vcur && vcur.key === m.audio_url) { vcur.ui = ui; ui.state(!vcur.a.paused); ui.tick(vcur.a.currentTime); }
+  btn.onclick = e => {
+    e.stopPropagation();
+    if (vcur && vcur.key !== m.audio_url) { vcur.a.pause(); vcur.ui.reset(); vcur = null; }
+    if (!vcur) {
+      const a = new Audio(m.audio_url), c = { a, key: m.audio_url, ui };
+      a.ontimeupdate = () => c.ui.tick(a.currentTime);
+      a.onplay = () => c.ui.state(true); a.onpause = () => c.ui.state(false);
+      a.onended = () => { c.ui.reset(); if (vcur === c) vcur = null; };
+      a.onerror = () => { c.ui.reset(); if (vcur === c) vcur = null; };
+      vcur = c;
+    } else vcur.ui = ui;
+    const a = vcur.a; if (a.paused) a.play().catch(() => {}); else a.pause();
+  };
+  const wv = h('div', { class: 'vw', onclick: e => {
+    e.stopPropagation();
+    if (!vcur || vcur.key !== m.audio_url) return;
+    const r = wv.getBoundingClientRect(); vcur.a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (dur || vcur.a.duration || 0);
+  } }, ...bars);
+  return h('div', { class: 'vm' }, btn, wv, time);
+}
+
 /* ---------- свайп вправо = свернуть чат ---------- */
 (function () {
   let sx = null, sy = 0, st = 0, dx = 0, lock = null;
@@ -869,7 +989,7 @@ function settingsView(l) {
     if (sx == null || !lock) { sx = null; return; }
     const m = main(), go = dx > innerWidth * 0.3 || (dx > 40 && dx / (Date.now() - st) > 0.5);
     m.style.transition = ''; m.style.transform = ''; sx = null; lock = null;
-    if (go) { if (document.activeElement) document.activeElement.blur(); document.body.classList.remove('chat'); peer = null; renderList(); }
+    if (go) { if (document.activeElement) document.activeElement.blur(); recStop(false); document.body.classList.remove('chat'); peer = null; renderList(); }
   };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
 })();
