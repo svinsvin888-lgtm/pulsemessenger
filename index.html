@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>PULSE MESSENGER</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Pulse">
+<meta name="theme-color" content="#050505">
 <style>
 :root{--bg:#050505;--side:#0b0b0b;--line:#202020;--text:#f6f6f6;--muted:#939393;--blue:#606060;--navy:#2d2d2d;--in:#191919;--hover:#171717;color-scheme:dark}
 *{box-sizing:border-box}
@@ -350,7 +357,8 @@ function authScreen(step = 'login', email = '') {
 /* ---------- данные ---------- */
 async function boot(user) {
   me = user;
-  document.addEventListener('click', () => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }, { once: true });
+  document.addEventListener('click', () => { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(r => { if (r === 'granted') enablePush(); }); }, { once: true });
+  if ('Notification' in window && Notification.permission === 'granted') enablePush();
   let { data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   if (!data) { await sb.rpc('ensure_profile'); ({ data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()); }
   if (!data) { fatal('не найден профиль аккаунта' + (perr ? ' (' + perr.message + ')' : '') + '. Выполните SQL из инструкции Claude.'); await sb.auth.signOut(); return; }
@@ -604,6 +612,7 @@ async function sendMsg(body, image_url = null, extra = {}) {
   if (error) { if (k >= 0) { msgs.splice(k, 1); drawMsgs(true); } reloadChats(); return alert('Не отправлено: ' + error.message); }
   if (k >= 0) { msgs[k] = data; drawMsgs(true); }
   chats.set(target.id, { last: data, unread: 0 }); renderList();
+  if (!target.isChat && target.id !== me.id) pushTo(target.id, 'msg', body || (image_url ? 'Фото' : ''));
 }
 async function send() {
   const t = $('#inp').value.trim(); if (!peer || !t) return;
@@ -1039,9 +1048,10 @@ function voiceEl(m) {
 
 /* ---------- уведомления ---------- */
 function notifBtn() {
-  if (!('Notification' in window) || Notification.permission === 'granted') return '';
+  if (!('Notification' in window)) return /iPhone|iPad/.test(navigator.userAgent) ? h('p', { class: 'mut ctr' }, 'Уведомления на iPhone: Поделиться → «На экран Домой», затем открывайте мессенджер с экрана Домой.') : '';
+  if (Notification.permission === 'granted') return '';
   return h('button', { class: 'lnk', onclick: async e => {
-    const r = await Notification.requestPermission();
+    const r = await Notification.requestPermission(); if (r === 'granted') enablePush();
     e.target.textContent = r === 'granted' ? 'Уведомления включены ✓' : 'Уведомления запрещены в настройках браузера';
   } }, 'Включить уведомления');
 }
@@ -1056,6 +1066,27 @@ function notify(m, key) {
   const p = profiles.get(key); if (!p) return;
   popup(p.display_name || p.username, m.body || (m.image_url ? 'Фото' : 'Новое сообщение'), 'm' + key, () => openChat(p));
 }
+
+/* ---------- push-уведомления (работают при закрытом сайте) ---------- */
+const VAPID_PUBLIC = 'BHvGRk6gT9CyNy23eAlol_Vc6Hpqnq1mcIFn2wPoWagEcpTG26gsEI4qnYh7PipEZOxJPwFUXuWSUJnPaAVsHcM';
+const b64 = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    let s = await reg.pushManager.getSubscription();
+    if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) });
+    const j = s.toJSON();
+    await sb.rpc('save_push', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth });
+  } catch (e) { console.warn('push', e); }
+}
+function pushTo(to, kind, text, video) {
+  sb.functions.invoke('push', { body: { to, kind, text, video: !!video } }).then(() => {}, () => {});
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const p = e.data && profiles.get(e.data.open); if (p) openChat(p);
+});
 
 /* ---------- звонки (WebRTC) ---------- */
 // Для звонков через мобильный интернет и сложные сети добавьте TURN-сервер, например:
@@ -1113,6 +1144,7 @@ async function startCall(p, video) {
   if (call !== c) return sb.removeChannel(ch);
   c.ch = ch;
   sendInvite(p.id, { callId: id, from: me.id, video });
+  pushTo(p.id, 'call', null, video);
   c.ringT = setTimeout(() => endCall('missed'), 45000);
 }
 async function onInvite(pl) {
