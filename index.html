@@ -240,9 +240,43 @@ body.srch #nav{display:none}
 .sadd{font-size:30px!important;color:#aaa}
 .stk{width:150px;height:150px;object-fit:contain;display:block}
 .stkt{font-size:80px;line-height:1.15}
+
+/* ---------- заставка PULSE ---------- */
+#intro{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(620px 420px at 50% 45%,#2d2d2daa,transparent 65%),#050505;cursor:pointer;animation:introOut .55s ease 2.6s forwards}
+.in-box{display:flex;flex-direction:column;align-items:center;gap:20px;position:relative;padding-top:6px}
+.in-ring{position:absolute;top:35px;left:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid #ffffff66;border-radius:50%;opacity:0;animation:ring 1.5s ease-out .25s 2}
+.in-ring.r2{animation-delay:.6s}
+.in-ecg{width:min(72vw,290px);height:auto;overflow:visible;filter:drop-shadow(0 0 8px #ffffffcc)}
+.in-ecg path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ecg 1.25s cubic-bezier(.5,0,.2,1) .15s forwards}
+.in-word{display:flex;font-size:clamp(42px,14vw,72px);font-weight:800;letter-spacing:.18em;margin-right:-.18em;animation:glowp 1.3s ease-in-out 1.45s 1}
+.in-word span{opacity:0;transform:translateY(20px) scale(.9);filter:blur(10px);animation:letter .6s cubic-bezier(.2,.9,.25,1) forwards;animation-delay:calc(.75s + var(--i)*.09s)}
+.in-sub{font-size:12px;letter-spacing:.6em;margin-right:-.6em;color:var(--muted);opacity:0;animation:fade .6s ease 1.5s forwards}
+@keyframes ecg{to{stroke-dashoffset:0}}
+@keyframes letter{to{opacity:1;transform:none;filter:none}}
+@keyframes ring{0%{opacity:.7;transform:scale(.3)}100%{opacity:0;transform:scale(2.6)}}
+@keyframes glowp{0%,100%{text-shadow:0 0 0 #fff0}50%{text-shadow:0 0 30px #ffffffb0}}
+@keyframes introOut{to{opacity:0;visibility:hidden;transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){#intro{display:none!important}}
+/* ---------- PIN-код ---------- */
+.pinov{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;background:radial-gradient(620px 420px at 50% 0,#2d2d2daa,transparent 65%),#050505;animation:fade .25s ease}
+.pinov h2{margin:0;font-size:22px;font-weight:800;letter-spacing:.08em}
+.pmsg{min-height:20px;font-size:13px;color:var(--muted);text-align:center}
+.pdots{display:flex;gap:16px;margin:4px 0 12px}
+.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid #777;transition:background .15s,transform .15s,box-shadow .15s}
+.pdots i.on{background:#fff;border-color:#fff;transform:scale(1.15);box-shadow:0 0 12px #fff8}
+.pgrid{display:grid;grid-template-columns:repeat(3,72px);gap:14px}
+.pgrid button{height:72px;border-radius:50%;background:#171717;border:1px solid var(--line);font-size:26px;font-weight:600}
+.pgrid button:active{background:#fff;color:#050505}
+.pinov.shake .pdots{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><div class="in-box"><i class="in-ring"></i><i class="in-ring r2"></i>
+<svg class="in-ecg" viewBox="0 0 260 60"><path pathLength="1" d="M0 30H80l10-8 8 8 10-26 12 52 10-26 8 6h10l6-6 6 6H260"/></svg>
+<div class="in-word"><span style="--i:0">P</span><span style="--i:1">U</span><span style="--i:2">L</span><span style="--i:3">S</span><span style="--i:4">E</span></div>
+<div class="in-sub">MESSENGER</div></div></div>
+<script>(function(){var e=document.getElementById('intro');e.onclick=function(){e.remove()};setTimeout(function(){e.remove()},3300)})()</script>
 <div id="root"></div>
 <div id="garland"></div>
 <canvas id="snow"></canvas>
@@ -974,6 +1008,7 @@ function settingsView(l) {
       item('📢 Создать канал', () => createChatModal('channel')),
       item('👥 Создать группу', () => createChatModal('group')),
       item(pushOn ? '🔔 Уведомления включены' : '🔕 Включить уведомления', pushOn ? disablePush : enablePush),
+      item(pinGet() ? '🔒 PIN-код включён' : '🔓 Включить вход по PIN-коду', pinMenu),
       item('Выйти из аккаунта', () => sb.auth.signOut(), true)));
 }
 
@@ -1619,12 +1654,78 @@ function toggleEmoji() {
   })(last);
 })();
 
+/* ---------- PIN-код (защита на этом устройстве) ---------- */
+const PIN_KEY = 'pulse_pin', lockRef = {};
+const pinGet = () => { try { return JSON.parse(localStorage.getItem(PIN_KEY)); } catch { return null; } };
+const pinDrop = () => { try { localStorage.removeItem(PIN_KEY); } catch {} };
+async function pinHash(pin, salt) {
+  const enc = new TextEncoder(), k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 150000 }, k, 256);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function pinSave(pin) { const salt = crypto.randomUUID(); localStorage.setItem(PIN_KEY, JSON.stringify({ salt, hash: await pinHash(pin, salt) })); }
+async function pinCheck(pin) { const p = pinGet(); return !!p && (await pinHash(pin, p.salt)) === p.hash; }
+function pinPad(o) {
+  return new Promise(res => {
+    let v = '', busy = false, fails = 0, until = 0;
+    const dots = h('div', { class: 'pdots' }, h('i'), h('i'), h('i'), h('i')), msg = h('div', { class: 'pmsg' }, o.sub || '');
+    const paint = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i < v.length));
+    const done = r => { removeEventListener('keydown', key); ovl.remove(); res(r); };
+    if (o.ref) o.ref.done = done;
+    const press = async d => {
+      if (busy) return;
+      if (Date.now() < until) { msg.textContent = 'Подождите ' + Math.ceil((until - Date.now()) / 1000) + ' с'; return; }
+      if (d === 'x') { v = v.slice(0, -1); return paint(); }
+      if (v.length >= 4) return;
+      v += d; paint();
+      if (v.length < 4) return;
+      if (!o.check) return done(v);
+      busy = true; const ok = await o.check(v); busy = false;
+      if (ok) return done(v);
+      v = ''; fails++; ovl.classList.remove('shake'); void ovl.offsetWidth; ovl.classList.add('shake'); paint();
+      msg.textContent = o.wrong || 'Неверный PIN-код';
+      if (fails >= 5) { until = Date.now() + 30000; fails = 0; msg.textContent = 'Слишком много попыток · подождите 30 с'; }
+    };
+    const key = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('x'); else if (e.key === 'Escape' && o.cancel !== false) done(null); };
+    const ovl = h('div', { class: 'pinov' }, h('h2', {}, o.title), msg, dots,
+      h('div', { class: 'pgrid' }, ...'123456789'.split('').map(d => h('button', { onclick: () => press(d) }, d)), h('span'), h('button', { onclick: () => press('0') }, '0'), h('button', { onclick: () => press('x') }, '⌫')),
+      o.forgot ? h('button', { class: 'lnk', onclick: () => { o.forgot(); done(null); } }, 'Забыли PIN-код? Выйти из аккаунта') : '',
+      o.cancel !== false ? h('button', { class: 'lnk', onclick: () => done(null) }, 'Отмена') : '');
+    addEventListener('keydown', key); document.body.append(ovl);
+  });
+}
+async function lockApp() {
+  if (lockRef.done || !pinGet()) return;
+  lockRef.done = () => {};
+  await pinPad({ title: 'PULSE', sub: 'Введите PIN-код', cancel: false, check: pinCheck, ref: lockRef, forgot: () => { pinDrop(); if (sb) sb.auth.signOut(); } });
+  lockRef.done = null;
+}
+async function pinCreate() {
+  const a = await pinPad({ title: 'Новый PIN-код', sub: 'Придумайте 4 цифры' }); if (!a) return;
+  const b = await pinPad({ title: 'Повторите PIN-код', check: async x => x === a, wrong: 'PIN-коды не совпали' }); if (!b) return;
+  try { await pinSave(a); } catch { return alert('Не удалось сохранить PIN-код'); }
+  renderList();
+}
+function pinMenu() {
+  if (!window.crypto || !crypto.subtle) return alert('PIN-код работает только по https');
+  if (!pinGet()) return pinCreate();
+  const close = () => ov.remove(), item = (t, f, d) => h('button', { class: 'mi' + (d ? ' danger' : ''), onclick: () => { close(); f(); } }, t);
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card menu' },
+    item('Изменить PIN-код', async () => { if (await pinPad({ title: 'Текущий PIN-код', check: pinCheck })) pinCreate(); }),
+    item('Отключить PIN-код', async () => { if (await pinPad({ title: 'Введите PIN-код', check: pinCheck })) { pinDrop(); renderList(); } }, true)));
+  document.body.append(ov);
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 60000) lockApp(); });
+if (pinGet()) lockApp();
+
 /* ---------- старт ---------- */
 let booted = null;
 if (sb) sb.auth.onAuthStateChange((ev, s) => {
   if (s && s.user) {
     if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
   } else {
+    pinDrop(); if (lockRef.done) lockRef.done(null);
     endCall('missed'); booted = null; tab = 'chats'; tabSig = ''; me = peer = null; found = null; chats.clear(); profiles.clear();
     sb.removeAllChannels(); document.body.classList.remove('chat'); authScreen();
   }
