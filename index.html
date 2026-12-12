@@ -729,7 +729,12 @@ const SMS_ENABLED = false; // true, если в Supabase подключён пл
 async function tgLogin(err, box) {
   clearInterval(tgPoll); err.textContent = '';
   const { data, error } = await sb.functions.invoke('tg', { body: { action: 'start' } });
-  if (error || !data || !data.url) return err.textContent = 'Не удалось начать вход: ' + (error ? error.message : 'пустой ответ');
+  if (error || !data || !data.url) {
+    let why = error ? error.message : 'пустой ответ';
+    try { if (error && error.context && error.context.text) { const t = (await error.context.text()).trim(); if (t) { let j; try { j = JSON.parse(t); } catch (e) {} why = (j && (j.error || j.message || j.msg)) || t; why = 'HTTP ' + error.context.status + ': ' + String(why).slice(0, 300); } } } catch (e) {}
+    if (error && /relay|fetch|network/i.test(error.message || '')) why += ' (функция tg не найдена или недоступна: проверьте, что она задеплоена в Supabase → Edge Functions)';
+    return err.textContent = 'Не удалось начать вход: ' + why;
+  }
   box.replaceChildren(
     h('a', { href: data.url, target: '_blank', rel: 'noopener', class: 'btn', style: 'display:block;text-align:center;text-decoration:none;margin-bottom:8px' }, 'Открыть Telegram'),
     h('p', { class: 'mut' }, 'Нажмите Start, затем «Поделиться номером» и вернитесь сюда. Вход произойдёт сам.'));
