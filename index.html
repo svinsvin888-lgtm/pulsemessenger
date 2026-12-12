@@ -149,12 +149,6 @@ html,body,#root,#app{height:100dvh}
 .m.out .rq{border-left-color:#0a0a0a;background:#0000000f}
 .dot{background:#fff;box-shadow:0 0 8px #fff}
 .lnk{color:#d0d0d0}
-#garland{position:fixed;left:0;right:0;top:0;height:14px;z-index:11;pointer-events:none;background:linear-gradient(#444,#444) 0 3px/100% 1px no-repeat}
-#garland::before,#garland::after{content:'';position:absolute;inset:0}
-#garland::before{background:radial-gradient(circle,#fff 0 2px,#fff0 3.5px) 0 4px/26px 10px repeat-x;animation:twA 2.8s ease-in-out infinite}
-#garland::after{background:radial-gradient(circle,#aaa 0 2px,#aaa0 3.5px) 13px 4px/26px 10px repeat-x;animation:twB 2.8s ease-in-out infinite}
-@keyframes twA{0%,100%{opacity:1}50%{opacity:.3}}
-@keyframes twB{0%,100%{opacity:.3}50%{opacity:1}}
 .ny{color:var(--muted);font-size:13px;margin:-2px 0 4px}
 #nav{display:flex;gap:2px;margin:6px 12px calc(10px + env(safe-area-inset-bottom,0px));padding:5px;background:#1a1a1a;border:1px solid var(--line);border-radius:34px;flex:none}
 .ni{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;border-radius:30px;color:#8a8a8a;font-size:11px;font-weight:600;touch-action:manipulation}
@@ -285,22 +279,52 @@ body.srch #nav{display:none}
 .stk{width:150px;height:150px;object-fit:contain;display:block}
 .stkt{font-size:80px;line-height:1.15}
 
-/* ---------- заставка PULSE ---------- */
-#intro{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(620px 420px at 50% 45%,#2d2d2daa,transparent 65%),#050505;cursor:pointer;animation:introOut .55s ease 2.6s forwards}
-.in-box{display:flex;flex-direction:column;align-items:center;gap:20px;position:relative;padding-top:6px}
-.in-ring{position:absolute;top:35px;left:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border:2px solid #ffffff66;border-radius:50%;opacity:0;animation:ring 1.5s ease-out .25s 2}
-.in-ring.r2{animation-delay:.6s}
-.in-ecg{width:min(72vw,290px);height:auto;overflow:visible;filter:drop-shadow(0 0 8px #ffffffcc)}
-.in-ecg path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ecg 1.25s cubic-bezier(.5,0,.2,1) .15s forwards}
-.in-word{display:flex;font-size:clamp(42px,14vw,72px);font-weight:800;letter-spacing:.18em;margin-right:-.18em;animation:glowp 1.3s ease-in-out 1.45s 1}
-.in-word span{opacity:0;transform:translateY(20px) scale(.9);filter:blur(10px);animation:letter .6s cubic-bezier(.2,.9,.25,1) forwards;animation-delay:calc(.75s + var(--i)*.09s)}
-.in-sub{font-size:12px;letter-spacing:.6em;margin-right:-.6em;color:var(--muted);opacity:0;animation:fade .6s ease 1.5s forwards}
-@keyframes ecg{to{stroke-dashoffset:0}}
-@keyframes letter{to{opacity:1;transform:none;filter:none}}
-@keyframes ring{0%{opacity:.7;transform:scale(.3)}100%{opacity:0;transform:scale(2.6)}}
-@keyframes glowp{0%,100%{text-shadow:0 0 0 #fff0}50%{text-shadow:0 0 30px #ffffffb0}}
-@keyframes introOut{to{opacity:0;visibility:hidden;transform:scale(1.05)}}
+/* ---------- заставка ---------- */
+#intro{--g:color-mix(in srgb,var(--text) 45%,transparent);position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:radial-gradient(520px 380px at 50% 46%,var(--soft),transparent 70%),var(--bg);cursor:pointer;animation:introOut .6s ease 3s forwards}
+.in-box{display:flex;flex-direction:column;align-items:center;gap:26px;position:relative}
+.in-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--text);opacity:0;animation:inBeat 1.6s cubic-bezier(.3,.7,.3,1) .1s forwards,inGlow 2.4s ease-in-out 1.7s infinite}
+.in-ring{display:block;position:absolute;left:50%;top:7px;width:min(88vw,380px);height:min(88vw,380px);margin:calc(min(88vw,380px)/-2) 0 0 calc(min(88vw,380px)/-2);border-radius:50%;border:1.5px solid var(--text);opacity:0;animation:inRing 1.9s cubic-bezier(.15,.6,.25,1) var(--d) forwards}
+.in-word{display:flex;font-size:clamp(30px,9.5vw,40px);font-weight:700;letter-spacing:.42em;margin-right:-.42em}
+.in-word span{opacity:0;transform:translateY(14px);filter:blur(8px);animation:inLetter .85s cubic-bezier(.2,.9,.25,1) forwards;animation-delay:calc(1.05s + var(--i)*.08s)}
+.in-line{width:min(40vw,150px);height:1px;background:linear-gradient(90deg,transparent,var(--text),transparent);opacity:.55;transform:scaleX(0);animation:inLine 1s cubic-bezier(.2,.8,.2,1) 1.7s forwards}
+.in-sub{font-size:11px;letter-spacing:.55em;margin:-8px -.55em 0 0;color:var(--muted);text-transform:uppercase;opacity:0;animation:inFade .8s ease 2s forwards}
+@keyframes inBeat{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1)}30%{transform:scale(1.7)}42%{transform:scale(1)}54%{transform:scale(1.4)}70%,100%{opacity:1;transform:scale(1)}}
+@keyframes inGlow{0%,100%{box-shadow:0 0 14px 2px var(--g)}50%{box-shadow:0 0 30px 7px var(--g)}}
+@keyframes inRing{0%{opacity:.5;transform:scale(.04)}100%{opacity:0;transform:scale(1)}}
+@keyframes inLetter{to{opacity:1;transform:none;filter:none}}
+@keyframes inLine{to{transform:scaleX(1)}}
+@keyframes inFade{to{opacity:1}}
+@keyframes introOut{to{opacity:0;visibility:hidden;transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){#intro{display:none!important}}
+/* ---------- настройки (профиль) ---------- */
+.sv{padding:calc(10px + env(safe-area-inset-top,0px)) 0 28px}
+.svt{display:flex;justify-content:space-between;align-items:center;padding:0 12px}
+.svr{display:flex;gap:8px}
+.svb{height:44px;min-width:44px;padding:0 15px;border-radius:22px;background:var(--field);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:16px;color:var(--text);transition:transform .15s}
+.svb:active{transform:scale(.94)}
+.svb svg{width:21px;height:21px;fill:currentColor}
+.svh{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px 24px;margin-top:-6px;animation:rise .45s cubic-bezier(.2,.9,.25,1)}
+.svh .avedit{border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--line),0 16px 44px #0005}
+.svn{margin-top:16px;font-size:30px;font-weight:800;line-height:1.1;word-break:break-word}
+.svu{margin-top:6px;color:var(--muted);font-size:17px}
+.svbio{margin-top:8px;color:var(--muted);font-size:14px;max-width:320px;white-space:pre-wrap;line-height:1.35}
+.sc{background:var(--field);border-radius:26px;margin:0 12px 14px;overflow:hidden}
+.sca{padding:6px 4px}
+.sfav{margin:0 12px 14px}
+.sr{--sl:62px;display:flex;align-items:center;gap:14px;width:100%;padding:11px 16px;text-align:left;font-size:17px;position:relative;color:var(--text);background:none;border:0;cursor:pointer;transition:background .15s}
+.sr:active{background:var(--hover)}
+.sr+.sr::before{content:'';position:absolute;top:0;left:var(--sl);right:0;height:1px;background:var(--line)}
+.sr.nt{--sl:16px}
+.sr.lk{color:var(--link)}
+.sr.dg{color:#ff6b7a}
+.st{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;color:#fff}
+.st svg,.si svg{width:20px;height:20px;fill:currentColor}
+.si{width:28px;height:28px;display:grid;place-items:center;flex:none}
+.si svg{width:26px;height:26px}
+.sn{flex:1;min-width:0}
+.sv-v{color:var(--muted);font-size:16px}
+.sch{display:flex;flex:none}
+.sch svg{width:9px;height:15px;stroke:var(--muted);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 /* ---------- PIN-код ---------- */
 .pinov{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;background:radial-gradient(620px 420px at 50% 0,#2d2d2daa,transparent 65%),#050505;animation:fade .25s ease}
 .pinov h2{margin:0;font-size:22px;font-weight:800;letter-spacing:.08em}
@@ -539,17 +563,6 @@ input:focus,textarea:focus{border-color:var(--text);box-shadow:none}
 .lnk{color:var(--text);opacity:.8}
 .ov{background:#0009}
 .mi:hover{background:var(--hover)}
-/* garland */
-#garland{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:42px;z-index:11;pointer-events:none;background:none;overflow:visible}
-#garland::before,#garland::after{display:none}
-#garland svg{display:block;width:100%;height:42px;overflow:visible}
-html[data-theme=day] #garland{--wire:#27452f}
-html[data-theme=night] #garland{--wire:#5b8a73}
-#garland .wire{fill:none;stroke:var(--wire);stroke-width:1.7;stroke-linecap:round}
-#garland .gl{animation:glw 2.6s ease-in-out infinite}
-#garland .gb{animation:gbr 2.6s ease-in-out infinite}
-@keyframes glw{0%,100%{opacity:.15}50%{opacity:1}}
-@keyframes gbr{0%,100%{opacity:.7}50%{opacity:1}}
 html[data-theme=day] #snow{filter:drop-shadow(0 0 1.2px #9a9a9a)}
 /* список чатов */
 #side{background:var(--side);border-right:1px solid var(--line)}
@@ -646,13 +659,11 @@ html[data-theme=day] #snow{filter:drop-shadow(0 0 1.2px #9a9a9a)}
 </style>
 </head>
 <body>
-<div id="intro" aria-hidden="true"><div class="in-box"><i class="in-ring"></i><i class="in-ring r2"></i>
-<svg class="in-ecg" viewBox="0 0 260 60"><path pathLength="1" d="M0 30H80l10-8 8 8 10-26 12 52 10-26 8 6h10l6-6 6 6H260"/></svg>
+<div id="intro" aria-hidden="true"><div class="in-box"><i class="in-ring" style="--d:.55s"></i><i class="in-ring" style="--d:.95s"></i><i class="in-ring" style="--d:1.35s"></i><i class="in-dot"></i>
 <div class="in-word"><span style="--i:0">P</span><span style="--i:1">U</span><span style="--i:2">L</span><span style="--i:3">S</span><span style="--i:4">E</span></div>
-<div class="in-sub">MESSENGER</div></div></div>
-<script>(function(){var e=document.getElementById('intro');e.onclick=function(){e.remove()};setTimeout(function(){e.remove()},3300)})()</script>
+<div class="in-line"></div><div class="in-sub">Messenger</div></div></div>
+<script>(function(){var e=document.getElementById('intro');e.onclick=function(){e.remove()};setTimeout(function(){e.remove()},3800)})()</script>
 <div id="root"></div>
-<div id="garland"></div>
 <canvas id="snow"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -738,34 +749,6 @@ function mkInp(p) {
 }
 const hm = d => new Date(d).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 const fmt = d => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? hm(d) : x.toLocaleDateString('ru', { day: 'numeric', month: 'short' }); };
-function buildGarland() {
-  const el = document.getElementById('garland'); if (!el) return;
-  const W = innerWidth, sw = W < 700 ? 96 : 140, sag = W < 700 ? 15 : 20, n = Math.ceil(W / sw) + 1, per = 4;
-  const C = [['#ff3b4d', '#a3121f'], ['#ffc83d', '#b07d00'], ['#35d36a', '#13803a'], ['#f6f6f6', '#9a9a9a']];
-  let defs = '', body = '', k = 0;
-  C.forEach(([a, d], i) => {
-    defs += '<radialGradient id="gg' + i + '" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="' + a + '"/><stop offset="1" stop-color="' + d + '"/></radialGradient>'
-      + '<radialGradient id="gw' + i + '"><stop offset="0" stop-color="' + a + '" stop-opacity=".7"/><stop offset="1" stop-color="' + a + '" stop-opacity="0"/></radialGradient>';
-  });
-  for (let i = 0; i < n; i++) {
-    const x0 = i * sw - sw / 2, x1 = x0 + sw, xm = (x0 + x1) / 2, y0 = 3, cy = y0 + 2 * sag;
-    body += '<path class="wire" d="M' + x0 + ' ' + y0 + 'Q' + xm + ' ' + cy + ' ' + x1 + ' ' + y0 + '"/><circle cx="' + x0 + '" cy="' + y0 + '" r="2.4" fill="#8d8d8d"/>';
-    for (let j = 0; j < per; j++, k++) {
-      const t = (j + 0.6) / (per + 0.2), u = 1 - t;
-      const x = u * u * x0 + 2 * u * t * xm + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y0;
-      const dx = 2 * u * (xm - x0) + 2 * t * (x1 - xm), dy = 2 * u * (cy - y0) + 2 * t * (y0 - cy);
-      const ang = Math.atan2(dy, dx) * 180 / Math.PI * 0.4, c = k % 4, dl = '-' + ((k * 0.67) % 2.6).toFixed(2) + 's';
-      body += '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + ang.toFixed(1) + ')">'
-        + '<circle class="gl" style="animation-delay:' + dl + '" cx="0" cy="8.5" r="11" fill="url(#gw' + c + ')"/>'
-        + '<g class="gb" style="animation-delay:' + dl + '"><rect x="-2.4" y="-1" width="4.8" height="4" rx="1" fill="#2a2a2a"/>'
-        + '<path d="M0 2.5c-3.2 0-4.8 2.6-4.8 5.4 0 3 2.1 5.2 4.8 6.6 2.7-1.4 4.8-3.6 4.8-6.6 0-2.8-1.6-5.4-4.8-5.4z" fill="url(#gg' + c + ')"/>'
-        + '<ellipse cx="-1.7" cy="6.5" rx=".9" ry="1.8" fill="#fff" fill-opacity=".55"/></g></g>';
-    }
-  }
-  el.innerHTML = '<svg width="' + W + '" height="42" viewBox="0 0 ' + W + ' 42"><defs>' + defs + '</defs>' + body + '</svg>';
-}
-buildGarland();
-{ let gt = 0; addEventListener('resize', () => { clearTimeout(gt); gt = setTimeout(buildGarland, 150); }); }
 function setTheme(t) {
   document.documentElement.dataset.theme = t; try { localStorage.setItem('pmtheme', t); } catch (e) {}
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'day' ? '#ffffff' : '#0b0b0b';
@@ -1702,16 +1685,56 @@ function setTab(t) {
   if (t === 'calls') loadCalls();
 }
 function settingsView(l) {
-  const item = (t, f, danger) => h('button', { class: 'mi' + (danger ? ' danger' : ''), style: 'width:100%', onclick: f }, t);
-  l.append(h('div', { class: 'pcw' }, profileCard(myProfile, null, false)), accBlock(),
-    h('div', { style: 'padding:0 10px' },
-      item('Изменить профиль', () => profileModal(myProfile)),
-      item('★ Избранное', () => { setTab('chats'); openChat(myProfile); }),
-      item('📢 Создать канал', () => createChatModal('channel')),
-      item('👥 Создать группу', () => createChatModal('group')),
-      item(pushOn ? '🔔 Уведомления включены' : '🔕 Включить уведомления', pushOn ? disablePush : enablePush),
-      item(pinGet() ? '🔒 PIN-код включён' : '🔓 Включить вход по PIN-коду', pinMenu),
-      item(accList().length > 1 ? 'Выйти из этого аккаунта' : 'Выйти из аккаунта', () => logout(), true)));
+  const P = {
+    cam: '<path d="M9 4L7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+    search: '<path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>',
+    star: '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+    user: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z"/>',
+    chan: '<path d="M3 10v4h3l5 4V6L6 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
+    grp: '<path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.9 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/>',
+    bell: '<path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/>',
+    lock: '<path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9h-2zM9 7a3 3 0 0 1 6 0v2H9V7z"/>',
+    out: '<path d="M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 4h8V2H4a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8v-2H4V4z"/>'
+  };
+  const svg = k => '<svg viewBox="0 0 24 24">' + P[k] + '</svg>';
+  const tile = (bg, k) => h('span', { class: 'st', style: 'background:' + bg, innerHTML: svg(k) });
+  const chev = h('span', { class: 'sch', innerHTML: '<svg viewBox="0 0 9 15"><path d="M1.5 1.5l6 6-6 6"/></svg>' });
+  const row = (lead, name, val, f, cls, noChev) => h('button', { class: 'sr' + (cls ? ' ' + cls : ''), onclick: f }, lead || '', h('span', { class: 'sn' }, name), val ? h('span', { class: 'sv-v' }, val) : '', noChev ? '' : chev);
+  const card = (...r) => h('div', { class: 'sc' }, ...r);
+  const nm = myProfile.display_name || myProfile.username || 'Имя';
+  const picker = avPicker(132, myProfile, async url => {
+    const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
+    if (error) throw error;
+    myProfile = data; profiles.set(me.id, data); renderTabs();
+  });
+  const idRow = myProfile.num_id ? row('', 'ID: ' + myProfile.num_id, '', function () {
+    try { navigator.clipboard && navigator.clipboard.writeText(String(myProfile.num_id)); } catch (e) {}
+    const el = this.querySelector('.sn'), old = el.textContent; el.textContent = 'ID скопирован'; setTimeout(() => { el.textContent = old; }, 1300);
+  }, 'lk nt', true) : '';
+  const fav = favEl(myProfile, false);
+  const goSearch = () => { setTab('chats'); setTimeout(() => { const q = $('#q'); q && q.focus(); }, 60); };
+  l.append(h('div', { class: 'sv' },
+    h('div', { class: 'svt' },
+      h('button', { class: 'svb', title: 'Избранное', innerHTML: svg('star'), onclick: () => { setTab('chats'); openChat(myProfile); } }),
+      h('div', { class: 'svr' },
+        h('button', { class: 'svb', title: 'Поиск', innerHTML: svg('search'), onclick: goSearch }),
+        h('button', { class: 'svb', onclick: () => profileModal(myProfile) }, 'Изм.'))),
+    h('div', { class: 'svh' }, picker,
+      h('div', { class: 'svn' }, h('span', { class: 'nc', style: ncStyle(myProfile) }, nm)),
+      h('div', { class: 'svu' }, '@' + (myProfile.username || '…')),
+      myProfile.bio ? h('div', { class: 'svbio' }, myProfile.bio) : ''),
+    card(row(h('span', { class: 'si', innerHTML: svg('cam') }), 'Изменить фотографию', '', () => picker.click(), 'lk nt', true), idRow),
+    h('div', { class: 'sc sca' }, accBlock()),
+    fav ? h('div', { class: 'sfav' }, fav) : '',
+    card(row(tile('linear-gradient(135deg,#ff7a6b,#e5392b)', 'user'), 'Мой профиль', '', () => profileModal(myProfile))),
+    card(
+      row(tile('linear-gradient(135deg,#ffc247,#f08a00)', 'star'), 'Избранное', '', () => { setTab('chats'); openChat(myProfile); }),
+      row(tile('linear-gradient(135deg,#55b2ff,#2468e6)', 'chan'), 'Создать канал', '', () => createChatModal('channel')),
+      row(tile('linear-gradient(135deg,#5fe07a,#1fa84a)', 'grp'), 'Создать группу', '', () => createChatModal('group'))),
+    card(
+      row(tile('linear-gradient(135deg,#ff7aa0,#e0305a)', 'bell'), 'Уведомления', pushOn ? 'Вкл' : 'Выкл', pushOn ? disablePush : enablePush),
+      row(tile('linear-gradient(135deg,#9a9aa2,#5b5b63)', 'lock'), 'Вход по PIN-коду', pinGet() ? 'Вкл' : 'Выкл', pinMenu)),
+    card(row(tile('linear-gradient(135deg,#ff7a6b,#d92b2b)', 'out'), accList().length > 1 ? 'Выйти из этого аккаунта' : 'Выйти из аккаунта', '', () => logout(), 'dg', true))));
 }
 
 /* ---------- анимированные эмодзи ---------- */
