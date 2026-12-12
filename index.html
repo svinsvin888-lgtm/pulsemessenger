@@ -490,6 +490,21 @@ body.srch #mini{display:none}
 .pcw{padding:4px 10px 6px}
 .pcw .pcard{background:#0d0d0d;border:1px solid var(--line);border-radius:22px;overflow:hidden;padding-bottom:16px}
 .pcw .pban{height:96px}
+/* аккаунты */
+.accs,.accb{display:flex;flex-direction:column;gap:6px;margin:6px 10px 10px;padding:10px;border-radius:20px;background:#0f0f0f;border:1px solid var(--line)}
+.accb{margin:4px 0 8px}
+.accl{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:2px 6px 4px}
+.acr{display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px;cursor:pointer;text-align:left;transition:background .2s,transform .15s,border-color .2s;border:1px solid transparent}
+.acr:hover{background:var(--hover)}.acr:active{transform:scale(.985)}
+.acr.on{background:#ffffff10;border-color:#ffffff2a;cursor:default}
+.acm{flex:1;min-width:0}
+.acn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acu{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ack{width:24px;height:24px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.acx{width:30px;height:30px;border-radius:50%;color:var(--muted);flex:none;opacity:.7}
+.acx:hover{background:#ffffff14;opacity:1}
+.acr.add .acp{width:40px;height:40px;border-radius:50%;border:1.5px dashed #ffffff55;display:grid;place-items:center;font-size:22px;flex:none}
+body.accsw #root{opacity:0;transform:scale(.985);transition:opacity .18s,transform .18s}
 </style>
 </head>
 <body>
@@ -523,7 +538,13 @@ const authFetch = async (url, opts) => {
   try { if (String(url).includes('/auth/v1/token') && !r.ok) lastAuthErr = (await r.clone().text()).slice(0, 220); } catch (_) {}
   return r;
 };
-const logout = () => { manualOut = true; return sb.auth.signOut(); };
+const logout = async () => {
+  const id = me && me.id; manualOut = true;
+  if (id) accDrop(id);
+  const next = accList()[0];
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+  if (next) accSwitch(next.id);
+};
 if (SUPABASE_URL.startsWith('ВСТАВЬТЕ') || SUPABASE_KEY.startsWith('ВСТАВЬТЕ')) fatal('в начале index.html не вставлены SUPABASE_URL и SUPABASE_KEY');
 else try {
   sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -625,6 +646,66 @@ let me, myProfile, peer = null, found = null, msgs = [], editing = null, replyTo
 const typing = {}, drafts = new Map();
 const chats = new Map(), profiles = new Map(), roles = new Map();
 
+/* ---------- несколько аккаунтов ---------- */
+const ACC_KEY = 'pm_accounts', ACC_MAX = 5;
+let curSess = null, accSig = '', switching = false;
+const accList = () => { try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id && x.rt) : []; } catch (e) { return []; } };
+const accWrite = a => { try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch (e) {} };
+function accStore(s) {
+  if (!s || !s.user) return; curSess = s;
+  const a = accList(), i = a.findIndex(x => x.id === s.user.id);
+  const e = { ...(i >= 0 ? a[i] : {}), id: s.user.id, at: s.access_token, rt: s.refresh_token, email: s.user.email || (s.user.phone ? '+' + s.user.phone : '') };
+  if (i >= 0) a[i] = e; else a.push(e);
+  accWrite(a);
+}
+function accSync() {
+  if (!me || !myProfile) return;
+  const sig = [me.id, myProfile.display_name, myProfile.username, myProfile.avatar_url, myProfile.name_color].join('|');
+  if (sig === accSig) return; accSig = sig;
+  const a = accList(), e = a.find(x => x.id === me.id); if (!e) return;
+  Object.assign(e, { name: myProfile.display_name || myProfile.username, username: myProfile.username, avatar: myProfile.avatar_url || '', nc: myProfile.name_color || '' });
+  accWrite(a);
+}
+function accDrop(id) { accWrite(accList().filter(x => x.id !== id)); }
+async function accSwitch(id) {
+  const e = accList().find(x => x.id === id); if (!e || switching || (me && me.id === id)) return;
+  switching = true;
+  document.body.classList.add('accsw');
+  const { error } = await sb.auth.setSession({ access_token: e.at, refresh_token: e.rt });
+  if (error) {
+    switching = false; document.body.classList.remove('accsw'); accDrop(id);
+    alert('Сессия этого аккаунта истекла. Войдите в него заново.');
+    if (me) renderList(); else authScreen();
+    return;
+  }
+  setTimeout(() => location.reload(), 180);
+}
+function accAdd() {
+  if (accList().length >= ACC_MAX) return alert('Можно добавить не больше ' + ACC_MAX + ' аккаунтов');
+  try { sb.auth.stopAutoRefresh(); } catch (e) {}
+  try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.setItem('pm_adding', '1'); } catch (e) {}
+  location.reload();
+}
+function accRow(e, cur, rerender) {
+  const nm = e.name || e.username || e.email || 'Аккаунт';
+  return h('div', { class: 'acr' + (cur ? ' on' : ''), onclick: () => { if (!cur) accSwitch(e.id); } },
+    av({ avatar_url: e.avatar, display_name: nm, username: e.username || nm }, 40),
+    h('div', { class: 'acm' }, h('div', { class: 'acn' }, h('span', { class: 'nc', style: ncStyle({ name_color: e.nc }) }, nm)), h('div', { class: 'acu' }, (e.username ? '@' + e.username : e.email || ''))),
+    cur ? h('span', { class: 'ack' }, '✓') : h('button', { class: 'acx', title: 'Убрать с этого устройства', onclick: ev => { ev.stopPropagation(); if (confirm('Убрать аккаунт «' + nm + '» с этого устройства? Вы сможете войти в него снова по паролю.')) { accDrop(e.id); rerender(); } } }, '✕'));
+}
+function accChooser() {
+  const a = accList(); if (!a.length) return '';
+  let adding = false; try { adding = !!sessionStorage.getItem('pm_adding'); } catch (e) {}
+  const again = () => authScreen();
+  return h('div', { class: 'accb' }, h('div', { class: 'accl' }, adding ? 'Войдите в другой аккаунт или вернитесь к сохранённому' : 'Сохранённые аккаунты'), ...a.map(e => accRow(e, false, again)));
+}
+function accBlock() {
+  const a = accList(), list = a.some(e => me && e.id === me.id) ? a : a;
+  return h('div', { class: 'accs' }, h('div', { class: 'accl' }, 'Аккаунты'),
+    ...list.map(e => accRow(e, !!(me && e.id === me.id), renderList)),
+    list.length < ACC_MAX ? h('div', { class: 'acr add', onclick: accAdd }, h('span', { class: 'acp' }, '＋'), h('div', { class: 'acm' }, h('div', { class: 'acn' }, 'Добавить аккаунт'), h('div', { class: 'acu' }, 'Войти во второй аккаунт и переключаться между ними'))) : '');
+}
+
 /* ---------- вход, регистрация, код ---------- */
 let unPrompted = false;
 async function googleLogin() {
@@ -709,7 +790,7 @@ function authScreen(step = 'login', ident = '') {
   const reg = step === 'reg';
   const idf = byPhone ? inp('Номер, например +79991234567', 'tel') : inp('Почта', 'email'); if (byPhone) idf.inputMode = 'tel';
   const un = inp('Юзернейм (латиницей)'), pw = inp('Пароль (от 6 символов)', 'password');
-  wrap(h('h2', { class: 'logo' }, 'PULSE MESSENGER'), ny() ? h('div', { class: 'ny' }, ny()) : '',
+  wrap(h('h2', { class: 'logo' }, 'PULSE MESSENGER'), ny() ? h('div', { class: 'ny' }, ny()) : '', accChooser(),
     h('div', { class: 'tabs' },
       h('button', { class: reg ? '' : 'act', onclick: () => authScreen('login') }, 'Вход'),
       h('button', { class: reg ? 'act' : '', onclick: () => authScreen('reg') }, 'Регистрация')),
@@ -755,7 +836,7 @@ function authScreen(step = 'login', ident = '') {
 
 /* ---------- данные ---------- */
 async function boot(user) {
-  me = user;
+  me = user; try { sessionStorage.removeItem('pm_adding'); } catch (e) {}
   { const pp = pinGet(); if (pp && pp.uid && pp.uid !== user.id) { pinDrop(); if (lockRef.done) lockRef.done(null); } }
   let { data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   if (!data) { await sb.rpc('ensure_profile'); ({ data, error: perr } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()); }
@@ -1423,6 +1504,7 @@ const ICO = {
 };
 function renderTabs() {
   const nav = $('#nav'); if (!nav || !myProfile) return;
+  accSync();
   let n = 0; chats.forEach(c => { n += c.unread; });
   const sig = [tab, n, myProfile.avatar_url, myProfile.display_name].join('|');
   if (sig === tabSig) return; tabSig = sig;
@@ -1439,7 +1521,7 @@ function setTab(t) {
 }
 function settingsView(l) {
   const item = (t, f, danger) => h('button', { class: 'mi' + (danger ? ' danger' : ''), style: 'width:100%', onclick: f }, t);
-  l.append(h('div', { class: 'pcw' }, profileCard(myProfile, null, false)),
+  l.append(h('div', { class: 'pcw' }, profileCard(myProfile, null, false)), accBlock(),
     h('div', { style: 'padding:0 10px' },
       item('Изменить профиль', () => profileModal(myProfile)),
       item('★ Избранное', () => { setTab('chats'); openChat(myProfile); }),
@@ -1447,7 +1529,7 @@ function settingsView(l) {
       item('👥 Создать группу', () => createChatModal('group')),
       item(pushOn ? '🔔 Уведомления включены' : '🔕 Включить уведомления', pushOn ? disablePush : enablePush),
       item(pinGet() ? '🔒 PIN-код включён' : '🔓 Включить вход по PIN-коду', pinMenu),
-      item('Выйти из аккаунта', () => logout(), true)));
+      item(accList().length > 1 ? 'Выйти из этого аккаунта' : 'Выйти из аккаунта', () => logout(), true)));
 }
 
 /* ---------- анимированные эмодзи ---------- */
@@ -2534,6 +2616,7 @@ if (pinGet()) lockApp();
 let booted = null;
 if (sb) sb.auth.onAuthStateChange((ev, s) => {
   if (s && s.user) {
+    accStore(s); if (switching) return;
     if (booted !== s.user.id) { booted = s.user.id; setTimeout(() => boot(s.user), 0); }
   } else {
     if (ev === 'SIGNED_OUT' && !manualOut && booted) authNote = 'Сессию завершили, войдите снова. Причина: ' + (lastAuthErr || 'неизвестна');
