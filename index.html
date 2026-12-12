@@ -407,6 +407,9 @@ body.srch #mini{display:none}
 #mfull #mly::-webkit-scrollbar{display:none}
 #mfull:not(.ly) #mly{display:none}
 #mfull.ly .cv{display:none}
+#mfull .lyx{font-size:20px;font-weight:700;border-radius:50%}
+#mfull .lyx:hover{background:#ffffff22}
+#mfull:not(.ly) .lyx{visibility:hidden}
 #mfull .lyl{font-size:24px;line-height:1.25;font-weight:800;padding:7px 2px;color:#ffffff55;transform-origin:left center;transition:color .35s,transform .35s;cursor:pointer}
 #mfull .lyl.on{color:#fff;transform:scale(1.04)}
 #mfull .lyp{font-size:19px;line-height:1.5;font-weight:600;white-space:pre-wrap;color:#ffffffdd;padding:0 2px}
@@ -1983,6 +1986,11 @@ function lyToggle() {
   f.classList.toggle('ly', M.lyOn); f.querySelector('.lyb').classList.toggle('on', M.lyOn);
   if (M.lyOn && M.cur) lyLoad(M.cur);
 }
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const f = $('#mfull'); if (!f || $('.ov')) return;
+  if (f.classList.contains('ly')) lyToggle(); else musFullClose();
+});
 function lyEdit(t) {
   let v = ''; try { v = localStorage.getItem(lyLS(t.file)) || ''; } catch (e) {}
   const ta = h('textarea', { placeholder: 'Вставьте текст. Если в нём есть метки времени вида [00:12.50], строки будут подсвечиваться по ходу песни.', rows: 10, value: v });
@@ -2102,7 +2110,7 @@ function musFull() {
   vol.style.setProperty('--v', Math.round(M.au.volume * 100) + '%');
   const f = h('div', { id: 'mfull' },
     h('div', { class: 'bg' }),
-    h('div', { class: 'ftop' }, h('button', { class: 'mic', title: 'Свернуть', onclick: musFullClose, innerHTML: MI.down }), h('div', { class: 'fh' }, 'PULSE MUSIC'), h('span', { class: 'mic' })),
+    h('div', { class: 'ftop' }, h('button', { class: 'mic', title: 'Свернуть', onclick: musFullClose, innerHTML: MI.down }), h('div', { class: 'fh' }, 'PULSE MUSIC'), h('button', { class: 'mic lyx', title: 'Скрыть текст', onclick: lyToggle }, '✕')),
     h('div', { class: 'cv' }),
     h('div', { id: 'mly' }),
     h('div', { class: 'fi' }, h('div', { class: 'ft' }), h('div', { class: 'fa' })),
