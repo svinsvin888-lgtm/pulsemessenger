@@ -439,6 +439,57 @@ body.srch #mini{display:none}
 .mb.mfv svg{width:20px;height:20px;fill:none;stroke:currentColor}
 .mr.hid{opacity:.38}
 .mr.fav .a::after{content:' ♥';font-size:11px}
+/* профиль */
+.card.pc{padding:0;gap:0;max-width:400px;overflow-x:hidden;background:#0d0d0d}
+.card.pc .x{z-index:5;background:#0007;color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pbody{display:flex;flex-direction:column;gap:11px;padding:6px 22px 24px}
+.pcard{--pa:#fff;position:relative;display:flex;flex-direction:column;align-items:center;padding:0 18px 18px;text-align:center;animation:rise .4s cubic-bezier(.2,.9,.25,1)}
+.pban{position:relative;align-self:stretch;margin:0 -18px;height:128px;background-size:140% 140%;overflow:hidden;animation:pbg 14s ease-in-out infinite alternate}
+.pban i{position:absolute;border-radius:50%;filter:blur(26px);background:#ffffff40;animation:pfl 9s ease-in-out infinite}
+.pban i:nth-child(1){width:120px;height:120px;left:-20px;top:-30px}
+.pban i:nth-child(2){width:150px;height:150px;right:-30px;bottom:-60px;animation-delay:-4s;animation-duration:12s}
+.pban::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0000 55%,#0d0d0d)}
+@keyframes pbg{to{background-position:100% 100%}}
+@keyframes pfl{50%{transform:translate(26px,18px) scale(1.2)}}
+.pav{position:relative;margin-top:-52px;border-radius:50%;padding:4px;background:#0d0d0d;box-shadow:0 0 0 3px var(--pa),0 10px 30px #0008;transition:box-shadow .4s}
+.pav .avedit,.pav .av{display:block}
+.pnm{margin-top:10px;font-size:24px;font-weight:800;letter-spacing:.01em;word-break:break-word;line-height:1.15}
+.pun{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin-top:3px}
+.pid{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;border:1px solid var(--pa);color:var(--pa);opacity:.9}
+.pbio{margin:12px 6px 0;font-size:14.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.pbio.mut{color:var(--muted)}
+.psn{margin-top:12px;font-size:12px;color:var(--muted)}
+.pfav{align-self:stretch;margin-top:14px;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;text-align:left;cursor:pointer;background:linear-gradient(135deg,#ffffff14,#ffffff08);border:1px solid #ffffff1a;transition:transform .2s cubic-bezier(.2,.9,.25,1.2),border-color .3s,background .3s;position:relative;overflow:hidden}
+.pfav:active{transform:scale(.97)}
+.pfav.pl{border-color:var(--pa)}
+.pfav.pl::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 0 50%,var(--pa),transparent 65%);opacity:.14;animation:vglow2 2.4s ease-in-out infinite}
+@keyframes vglow2{50%{opacity:.26}}
+.pfav.empty{cursor:default;flex-direction:column;align-items:flex-start;gap:2px;border-style:dashed}
+.pfc{width:54px;height:54px;border-radius:12px;box-shadow:0 6px 16px #0006;transition:transform .4s cubic-bezier(.2,.9,.25,1.2)}
+.pfav.pl .pfc{transform:scale(1.07) rotate(-3deg)}
+.pfm{flex:1;min-width:0;position:relative}
+.pfl{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--pa);opacity:.9}
+.pft{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfa{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfp{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--pa);color:#0a0a0a;flex:none;transition:transform .2s}
+.pfp svg{width:20px;height:20px;fill:currentColor}
+.pfav:active .pfp{transform:scale(.9)}
+.swr{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid #ffffff22;transition:transform .18s cubic-bezier(.2,.9,.25,1.3),box-shadow .2s;flex:none}
+.sw:active{transform:scale(.88)}
+.sw.on{transform:scale(1.12);box-shadow:0 0 0 2px #0d0d0d,0 0 0 4px #fff}
+.ccw{position:relative;width:30px;height:30px;border-radius:50%;flex:none;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:2px solid #ffffff44;overflow:hidden;cursor:pointer}
+.cc{position:absolute!important;inset:-8px!important;width:calc(100% + 16px)!important;height:calc(100% + 16px)!important;opacity:0;padding:0!important;border:0!important;cursor:pointer}
+.thg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.thc{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 2px;border-radius:14px;border:1px solid transparent;color:#bbb;font-size:11px;font-weight:600;transition:transform .18s,border-color .2s,background .2s}
+.thc i{display:block;width:100%;aspect-ratio:1.5;border-radius:10px;border:1px solid #ffffff1f}
+.thc:active{transform:scale(.94)}
+.thc.on{border-color:#fff;background:#ffffff12;color:#fff}
+.btn.ghost2{background:#1a1a1a;color:#fff;border:1px solid #2c2c2c}
+.pkl{display:flex;flex-direction:column;max-height:50vh;overflow:auto;margin:0 -8px}
+.pcw{padding:4px 10px 6px}
+.pcw .pcard{background:#0d0d0d;border:1px solid var(--line);border-radius:22px;overflow:hidden;padding-bottom:16px}
+.pcw .pban{height:96px}
 </style>
 </head>
 <body>
@@ -487,6 +538,7 @@ function h(t, p = {}, ...c) {
   for (const k in p) {
     if (k.startsWith('on')) e.addEventListener(k.slice(2), p[k]);
     else if (k === 'class') e.className = p[k];
+    else if (k.startsWith('data-')) e.setAttribute(k, p[k]);
     else e[k] = p[k];
   }
   c.flat().forEach(x => x != null && e.append(x.nodeType ? x : document.createTextNode(x)));
@@ -854,7 +906,7 @@ function row(p, sub, time, unread) {
   return h('div', { class: 'row' + (peer && peer.id === p.id ? ' on' : ''), onclick: () => { if (rowLP) { rowLP = false; return; } openChat(p); }, oncontextmenu: e => { e.preventDefault(); rowMenu(p); }, ontouchstart: e => rowTouch(e, p), ontouchmove: rowTouchCancel, ontouchend: rowTouchCancel, ontouchcancel: rowTouchCancel },
     h('div', { class: 'avw' }, av(p, 48, p.id === me.id), online.has(p.id) && p.id !== me.id ? h('i', { class: 'dot' }) : ''),
     h('div', { class: 'mid' },
-      h('div', { class: 'l1' }, h('span', { class: 'nm' }, (p.isChat ? (p.kind === 'channel' ? '📢 ' : '👥 ') : '') + title(p)), h('span', { class: 'tm' }, time || '')),
+      h('div', { class: 'l1' }, h('span', { class: 'nm', style: p.id === me.id ? '' : ncStyle(p) }, (p.isChat ? (p.kind === 'channel' ? '📢 ' : '👥 ') : '') + title(p)), h('span', { class: 'tm' }, time || '')),
       h('div', { class: 'l2' }, h('span', { class: 'pv' }, sub), unread ? h('span', { class: 'badge' }, unread) : '')));
 }
 function renderList() {
@@ -888,7 +940,7 @@ async function openChat(p) {
   const c = chats.get(p.id); if (c) c.unread = 0;
   document.body.classList.add('chat');
   $('#head').hidden = $('#form').hidden = false;
-  $('#hnm').textContent = title(p);
+  $('#hnm').textContent = title(p); $('#hnm').style.cssText = p.id === me.id ? '' : ncStyle(p);
   updHead(); clearBar();
   const di = $('#inp'); di.value = drafts.get(p.id) || ''; di.style.height = 'auto'; di.style.height = di.scrollHeight + 'px'; syncMic();
   $('#hav').replaceChildren(av(p, 40, p.id === me.id));
@@ -919,7 +971,7 @@ function drawMsgs(keep) {
     const dl = dayLabel(m.created_at), own = m.sender === me.id, mine = own && !(peer.isChat && peer.kind === 'channel');
     if (dl !== last) { out.push(h('div', { class: 'day' }, h('span', {}, dl))); last = dl; }
     const prev = msgs[i - 1], cont = prev && prev.sender === m.sender && dayLabel(prev.created_at) === dl;
-    const sn = peer.isChat && peer.kind === 'group' && !own && !cont ? h('div', { class: 'sn' }, (profiles.get(m.sender) || {}).display_name || (profiles.get(m.sender) || {}).username || '?') : '';
+    const sn = peer.isChat && peer.kind === 'group' && !own && !cont ? h('div', { class: 'sn', style: ncStyle(profiles.get(m.sender)) }, (profiles.get(m.sender) || {}).display_name || (profiles.get(m.sender) || {}).username || '?') : '';
     const rp = m.reply_to ? msgs.find(x => x.id === m.reply_to) : null;
     const quote = m.reply_to ? h('div', { class: 'rq' }, h('b', {}, rp ? (rp.sender === me.id ? 'Вы' : title(profiles.get(rp.sender) || peer)) : 'Сообщение'), h('span', {}, rp ? (rp.body || 'Фото') : 'не загружено')) : '';
     const img = m.image_url && /^https:\/\//.test(m.image_url) ? h('img', { class: 'pic', src: m.image_url, onclick: e => { e.stopPropagation(); openImg(m.image_url); }, onload: () => { if (b.dataset.stick) b.scrollTop = b.scrollHeight; } }) : '';
@@ -1097,50 +1149,145 @@ function beep() {
 const EMO = ['😀', '😂', '😍', '😘', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '👏', '🔥', '❤️', '💙', '🎉', '✨', '❄️', '⛄', '🎄', '🎁', '🤝', '👀', '💯', '🥳', '😴', '🤗', '😅', '🙈', '😉'];
 
 /* ---------- профили ---------- */
+const NC_RE = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
+const NAME_COLORS = ['#ffffff', '#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#748ffc', '#da77f2', '#f783ac', '#ff6b6b,#ffd43b', '#38d9a9,#4dabf7', '#da77f2,#4dabf7', '#ffd43b,#69db7c', '#f783ac,#748ffc'];
+const swBg = c => { const [a, b] = c.split(','); return b ? 'linear-gradient(135deg,' + a + ',' + b + ')' : a; };
+function ncStyle(p) {
+  const c = p && !p.isChat && p.name_color; if (!c || !NC_RE.test(c)) return '';
+  const [a, b] = c.split(',');
+  return b ? 'background:linear-gradient(90deg,' + a + ',' + b + ');-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent' : 'color:' + a;
+}
+const PTHEMES = [
+  { id: 'mono', n: 'Моно', a: '#ffffff', bg: 'linear-gradient(135deg,#454545,#0f0f0f 70%)' },
+  { id: 'aurora', n: 'Аврора', a: '#5df2c0', bg: 'linear-gradient(135deg,#0b4a5c,#18a07a 55%,#7cf0c4)' },
+  { id: 'sunset', n: 'Закат', a: '#ffb27a', bg: 'linear-gradient(135deg,#ff4e72,#ff9a5a 60%,#ffd27a)' },
+  { id: 'violet', n: 'Неон', a: '#c9a8ff', bg: 'linear-gradient(135deg,#3b1a85,#8b5cf6 55%,#f08bff)' },
+  { id: 'ocean', n: 'Океан', a: '#80c8ff', bg: 'linear-gradient(135deg,#082f66,#1e88e5 60%,#82d8ff)' },
+  { id: 'rose', n: 'Роза', a: '#ff9fc2', bg: 'linear-gradient(135deg,#6e1646,#ec4899 60%,#ffb8d6)' },
+  { id: 'gold', n: 'Золото', a: '#ffd86b', bg: 'linear-gradient(135deg,#5e3f06,#d9a21b 55%,#ffe595)' },
+  { id: 'ember', n: 'Огонь', a: '#ff8d5e', bg: 'linear-gradient(135deg,#4d0b0b,#e8431f 60%,#ffb347)' },
+  { id: 'forest', n: 'Лес', a: '#a2e883', bg: 'linear-gradient(135deg,#0c3319,#2e8b3d 60%,#bde86f)' },
+  { id: 'ice', n: 'Лёд', a: '#c4f0ff', bg: 'linear-gradient(135deg,#17344a,#4f9fc2 55%,#e8fbff)' },
+  { id: 'cosmos', n: 'Космос', a: '#aab6ff', bg: 'radial-gradient(circle at 18% 25%,#4040b0,transparent 52%),radial-gradient(circle at 85% 70%,#8a2fa0,transparent 55%),#090920' }
+];
+const ptheme = p => PTHEMES.find(t => t.id === (p && p.theme)) || PTHEMES[0];
+const DOTS = c => c.split(',').length;
+async function musEnsure() {
+  if (!M.loaded) { if (!M.loading) await musLoad(); else while (M.loading) await new Promise(r => setTimeout(r, 100)); }
+  return M.loaded;
+}
+function favEl(d, preview) {
+  if (!d.fav_track && !preview) return null;
+  const w = h('div', { class: 'pfav' });
+  const draw = () => {
+    w._seen = w._seen || w.isConnected;
+    if (w._seen && !w.isConnected) { M.au.removeEventListener('play', draw); M.au.removeEventListener('pause', draw); return; }
+    if (!d.fav_track) { w.classList.add('empty'); return w.replaceChildren(h('div', { class: 'pfl' }, 'Любимая песня'), h('div', { class: 'pft' }, 'Песня не выбрана')); }
+    w.classList.remove('empty');
+    const t = M.tracks.find(x => x.file === d.fav_track), pl = !!(t && M.cur === t && !M.au.paused);
+    let title = t ? t.title : '', artist = t ? t.artist : '';
+    if (!t) { const s = d.fav_title || '', i = s.indexOf(' — '); if (i > 0) { artist = s.slice(0, i); title = s.slice(i + 3); } else title = s; }
+    w.classList.toggle('pl', pl);
+    w.replaceChildren(mCover(t || { title: title, artist: artist }, 'pfc'),
+      h('div', { class: 'pfm' }, h('div', { class: 'pfl' }, 'Любимая песня'), h('div', { class: 'pft' }, title || 'Без названия'), h('div', { class: 'pfa' }, artist || 'Исполнитель не указан')),
+      h('div', { class: 'pfp', innerHTML: pl ? MI.pause : MI.play }));
+  };
+  w.onclick = async () => {
+    if (!d.fav_track) return;
+    if (!await musEnsure()) return alert('Не удалось загрузить PULSE MUSIC');
+    const t = M.tracks.find(x => x.file === d.fav_track);
+    if (!t) return alert('Этой песни больше нет в PULSE MUSIC');
+    if (M.cur === t) musToggle(); else musPlay(t, M.tracks.filter(x => !M.hide.has(x.file)));
+  };
+  M.au.addEventListener('play', draw); M.au.addEventListener('pause', draw);
+  draw();
+  if (d.fav_track) musEnsure().then(ok => { if (!ok) return; const t = M.tracks.find(x => x.file === d.fav_track); if (t) { draw(); musMeta(t).then(draw); } });
+  return w;
+}
+function profileCard(d, avEl, preview) {
+  const th = ptheme(d), nm = d.display_name || d.username || 'Имя';
+  const fav = favEl(d, preview);
+  return h('div', { class: 'pcard', style: '--pa:' + th.a },
+    h('div', { class: 'pban', style: 'background:' + th.bg }, h('i'), h('i')),
+    h('div', { class: 'pav' }, avEl || av(d, 96)),
+    h('div', { class: 'pnm' }, h('span', { class: 'nc', style: ncStyle(d) }, nm)),
+    h('div', { class: 'pun' }, '@' + (d.username || '…'), d.num_id ? h('span', { class: 'pid' }, 'ID ' + d.num_id) : ''),
+    d.bio ? h('p', { class: 'pbio' }, d.bio) : (preview ? '' : h('p', { class: 'pbio mut' }, 'Пока ничего не рассказал о себе')),
+    fav || '',
+    d.created_at ? h('div', { class: 'psn' }, 'В PULSE с ' + new Date(d.created_at).toLocaleDateString('ru')) : '');
+}
+async function pickSong(d, onPick) {
+  const ov = h('div', { class: 'ov', style: 'z-index:30', onclick: e => e.target === ov && ov.remove() });
+  const list = h('div', { class: 'pkl' }), q = h('input', { placeholder: 'Поиск по PULSE MUSIC', oninput: draw, autocomplete: 'off' });
+  ov.append(h('div', { class: 'card' }, h('button', { class: 'x', onclick: () => ov.remove() }, '✕'), h('h3', { class: 'ctr', style: 'margin:0' }, 'Любимая песня'), q, list,
+    d.fav_track ? h('button', { class: 'lnk', onclick: () => { onPick(null); ov.remove(); } }, 'Убрать песню') : ''));
+  list.append(h('p', { class: 'mut pad' }, 'Загрузка…')); document.body.append(ov);
+  await musEnsure(); draw();
+  function draw() {
+    const k = q.value.trim().toLowerCase(), arr = M.tracks.filter(t => !k || (t.title + ' ' + t.artist).toLowerCase().includes(k));
+    list.replaceChildren(...(arr.length ? arr.map(t => h('div', { class: 'mr' + (d.fav_track === t.file ? ' cur' : ''), onclick: () => { onPick(t); ov.remove(); } },
+      mCover(t), h('div', { class: 'mi2' }, h('div', { class: 'n' }, t.title), h('div', { class: 'a' }, t.artist || 'Исполнитель не указан')))) :
+      [h('p', { class: 'mut pad' }, M.tracks.length ? 'Ничего не найдено' : 'В PULSE MUSIC пока нет песен')]));
+  }
+}
 function profileModal(p) {
   if (p.isChat) return chatModal(p);
   const mine = p.id === me.id, err = h('div', { class: 'err' });
   const close = () => ov.remove();
   let body;
   if (mine) {
+    const d = { ...p };
     const dn = h('input', { value: p.display_name || '', placeholder: 'Имя', maxLength: 40 });
     const un = h('input', { value: p.username, placeholder: 'юзернейм', maxLength: 20 });
     const bio = h('textarea', { value: p.bio || '', placeholder: 'Расскажите о себе', maxLength: 200, rows: 3 });
-    body = [avPicker(88, p, async url => {
-        const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
-        if (error) throw error;
-        myProfile = data; profiles.set(me.id, data); renderTabs(); renderList();
-      }), h('p', { class: 'mut ctr' }, (me.email || (me.phone ? '+' + me.phone : '')) + ' · ID ' + p.num_id),
-      h('label', {}, 'Имя'), dn, h('label', {}, 'Юзернейм'), un, h('label', {}, 'О себе'), bio, err,
+    const avEl = avPicker(96, p, async url => {
+      const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
+      if (error) throw error;
+      myProfile = data; profiles.set(me.id, data); d.avatar_url = url; renderTabs(); renderList();
+    });
+    let card = profileCard(d, avEl, true);
+    const redraw = () => { d.display_name = dn.value.trim(); d.username = un.value.trim().replace(/^@/, ''); d.bio = bio.value.trim(); const n = profileCard(d, avEl, true); card.replaceWith(n); card = n; syncSel(); };
+    [dn, un, bio].forEach(i => i.addEventListener('input', redraw));
+    const swRow = h('div', { class: 'swr' });
+    const cc = h('input', { type: 'color', class: 'cc', title: 'Свой цвет', value: /^#[0-9a-f]{6}$/i.test(d.name_color || '') ? d.name_color : '#ffffff', oninput: () => { d.name_color = cc.value; redraw(); } });
+    NAME_COLORS.forEach(c => swRow.append(h('button', { class: 'sw', 'data-c': c, title: c, style: 'background:' + swBg(c), onclick: () => { d.name_color = c === '#ffffff' ? null : c; redraw(); } })));
+    swRow.append(h('span', { class: 'ccw', title: 'Свой цвет' }, cc));
+    const thRow = h('div', { class: 'thg' });
+    PTHEMES.forEach(t => thRow.append(h('button', { class: 'thc', 'data-t': t.id, onclick: () => { d.theme = t.id === 'mono' ? null : t.id; redraw(); } }, h('i', { style: 'background:' + t.bg }), h('span', {}, t.n))));
+    const favBtn = h('button', { class: 'btn ghost2', onclick: () => pickSong(d, t => { d.fav_track = t ? t.file : null; d.fav_title = t ? ((t.artist ? t.artist + ' — ' : '') + t.title).slice(0, 120) : null; redraw(); favBtn.textContent = d.fav_track ? 'Сменить песню' : 'Выбрать песню'; }) }, d.fav_track ? 'Сменить песню' : 'Выбрать песню');
+    function syncSel() {
+      swRow.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', (d.name_color || '#ffffff').toLowerCase() === b.dataset.c));
+      thRow.querySelectorAll('.thc').forEach(b => b.classList.toggle('on', (d.theme || 'mono') === b.dataset.t));
+    }
+    syncSel();
+    body = [card, h('div', { class: 'pbody' },
+      h('label', {}, 'Имя'), dn, h('label', {}, 'Юзернейм'), un, h('label', {}, 'О себе'), bio,
+      h('label', {}, 'Цвет никнейма'), swRow,
+      h('label', {}, 'Тема профиля'), thRow,
+      h('label', {}, 'Любимая песня из PULSE MUSIC'), favBtn,
+      h('p', { class: 'mut', style: 'margin:0;font-size:12px' }, 'Цвет, тема и песня видны всем, кто откроет ваш профиль.'),
+      err,
       h('button', { class: 'btn', onclick: async () => {
         const u = un.value.trim().toLowerCase().replace(/^@/, '');
         if (!UN.test(u)) return err.textContent = UN_ERR;
-        const { data, error } = await sb.from('profiles').update({ display_name: dn.value.trim() || u, username: u, bio: bio.value.trim() }).eq('id', me.id).select().single();
-        if (error) return err.textContent = error.code === '23505' ? 'Этот юзернейм уже занят' : 'Ошибка: ' + error.message;
+        const nc = d.name_color && NC_RE.test(d.name_color) ? d.name_color.toLowerCase() : null;
+        const { data, error } = await sb.from('profiles').update({ display_name: dn.value.trim() || u, username: u, bio: bio.value.trim(), name_color: nc, theme: d.theme || null, fav_track: d.fav_track || null, fav_title: d.fav_title || null }).eq('id', me.id).select().single();
+        if (error) return err.textContent = error.code === '23505' ? 'Этот юзернейм уже занят' : /column|schema/i.test(error.message) ? 'В базе нет колонок для оформления профиля. Выполните profile_customization.sql в Supabase → SQL Editor.' : 'Ошибка: ' + error.message;
         myProfile = data; profiles.set(me.id, data);
-        renderTabs(); renderList(); close();
+        renderTabs(); renderList(); if (peer && peer.id === me.id) updHead(); close();
       } }, 'Сохранить'),
-      h('button', { class: 'lnk', onclick: () => logout() }, 'Выйти из аккаунта')];
+      h('button', { class: 'lnk', onclick: () => logout() }, 'Выйти из аккаунта'))];
   } else {
-    body = [h('div', { class: 'ctr' }, av(p, 88)), h('h2', { class: 'ctr' }, p.display_name || p.username),
-      h('p', { class: 'mut ctr' }, '@' + p.username + ' · ID ' + p.num_id), h('p', { class: 'ctr' }, p.bio || 'Пока ничего не рассказал о себе'),
-      h('p', { class: 'mut ctr' }, 'В мессенджере с ' + new Date(p.created_at).toLocaleDateString('ru')),
+    body = [profileCard(p), h('div', { class: 'pbody' },
       h('div', { class: 'crow' },
         h('button', { class: 'btn', onclick: () => { close(); startCall(p, false); } }, 'Позвонить'),
         h('button', { class: 'btn', onclick: () => { close(); startCall(p, true); } }, 'Видеозвонок')),
-      h('button', { class: 'lnk', onclick: () => { close(); openChat(p); } }, 'Написать')];
+      h('button', { class: 'lnk', onclick: () => { close(); openChat(p); } }, 'Написать'))];
   }
-  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
+  const ov = h('div', { class: 'ov', onclick: e => e.target === ov && close() }, h('div', { class: 'card pc' }, h('button', { class: 'x', onclick: close }, '✕'), ...body));
   document.body.append(ov);
 }
 
-/* ---------- аватарки, каналы и группы ---------- */
-async function cropSquare(file, n) {
-  const bmp = await createImageBitmap(file), k = Math.min(bmp.width, bmp.height);
-  const c = document.createElement('canvas'); c.width = c.height = n;
-  c.getContext('2d').drawImage(bmp, (bmp.width - k) / 2, (bmp.height - k) / 2, k, k, 0, 0, n, n);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
-}
 function avPicker(size, p, save) {
   const box = h('div', { class: 'avedit', title: 'Сменить аватарку', onclick: e => e.target !== f && f.click() }, av(p, size));
   const f = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
@@ -1292,14 +1439,7 @@ function setTab(t) {
 }
 function settingsView(l) {
   const item = (t, f, danger) => h('button', { class: 'mi' + (danger ? ' danger' : ''), style: 'width:100%', onclick: f }, t);
-  l.append(h('div', { class: 'pad', style: 'display:flex;flex-direction:column;gap:4px;align-items:center' },
-      avPicker(96, myProfile, async url => {
-        const { data, error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', me.id).select().single();
-        if (error) throw error;
-        myProfile = data; profiles.set(me.id, data); renderTabs(); renderList();
-      }),
-      h('h2', { style: 'margin:10px 0 0;font-size:22px' }, myProfile.display_name || myProfile.username),
-      h('p', { class: 'mut', style: 'margin:0' }, '@' + myProfile.username + ' · ID ' + myProfile.num_id)),
+  l.append(h('div', { class: 'pcw' }, profileCard(myProfile, null, false)),
     h('div', { style: 'padding:0 10px' },
       item('Изменить профиль', () => profileModal(myProfile)),
       item('★ Избранное', () => { setTab('chats'); openChat(myProfile); }),
