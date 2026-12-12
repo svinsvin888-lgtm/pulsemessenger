@@ -1017,6 +1017,7 @@ function renderList() {
 }
 async function openChat(p) {
   recStop(false); reacts.clear();
+  if (!peer || peer.id !== p.id) { msgs = []; const mb0 = $('#msgs'); if (mb0) { mb0.replaceChildren(); delete mb0.dataset.stick; } }
   peer = p; found = null; $('#q').value = '';
   const c = chats.get(p.id); if (c) c.unread = 0;
   document.body.classList.add('chat');
